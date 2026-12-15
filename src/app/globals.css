@@ -1,0 +1,154 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  /* Typography */
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-cormorant), Georgia, Cambria, "Times New Roman", serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Border Radii — Architectural Quiet Luxury */
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-2xl: calc(var(--radius) * 2);
+
+  /* Brand Luxury Tokens */
+  --color-ivory: var(--surface-ivory);
+  --color-alabaster: var(--surface-alabaster);
+  --color-champagne: var(--surface-champagne);
+  --color-sand: var(--border-sand);
+  --color-obsidian: var(--ink-obsidian);
+  --color-taupe: var(--ink-taupe);
+  --color-gold: var(--accent-gold);
+  --color-gold-deep: var(--accent-gold-deep);
+  --color-emerald: var(--state-emerald);
+  --color-amber: var(--state-amber);
+  --color-burgundy: var(--state-burgundy);
+
+  /* shadcn/ui Semantic Mappings */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+  --radius: 0.375rem;
+
+  /* Approved Quiet-Luxury Palette */
+  --surface-ivory: #FAF8F4;
+  --surface-alabaster: #FFFFFF;
+  --surface-champagne: #F0E9DE;
+  --border-sand: #E2D9CB;
+  --ink-obsidian: #24221F;
+  --ink-taupe: #77736D;
+  --accent-gold: #B69A63;
+  --accent-gold-deep: #967C47;
+  --state-emerald: #2F5D50;
+  --state-amber: #9A6B2F;
+  --state-burgundy: #8C2D3B;
+
+  /* shadcn/ui Core Semantic Tokens */
+  --background: var(--surface-ivory);
+  --foreground: var(--ink-obsidian);
+  --card: var(--surface-alabaster);
+  --card-foreground: var(--ink-obsidian);
+  --popover: var(--surface-alabaster);
+  --popover-foreground: var(--ink-obsidian);
+  --primary: var(--ink-obsidian);
+  --primary-foreground: var(--surface-ivory);
+  --secondary: var(--surface-champagne);
+  --secondary-foreground: var(--ink-obsidian);
+  --muted: var(--surface-champagne);
+  --muted-foreground: var(--ink-taupe);
+  --accent: var(--surface-champagne);
+  --accent-foreground: var(--ink-obsidian);
+  --destructive: var(--state-burgundy);
+  --border: var(--border-sand);
+  --input: var(--border-sand);
+  --ring: var(--accent-gold);
+
+  /* Analytics Chart Tokens */
+  --chart-1: #B69A63;
+  --chart-2: #24221F;
+  --chart-3: #2F5D50;
+  --chart-4: #967C47;
+  --chart-5: #77736D;
+
+  /* Admin Sidebar Tokens */
+  --sidebar: var(--surface-champagne);
+  --sidebar-foreground: var(--ink-obsidian);
+  --sidebar-primary: var(--ink-obsidian);
+  --sidebar-primary-foreground: var(--surface-ivory);
+  --sidebar-accent: var(--surface-ivory);
+  --sidebar-accent-foreground: var(--ink-obsidian);
+  --sidebar-border: var(--border-sand);
+  --sidebar-ring: var(--accent-gold);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--surface-ivory);
+    color: var(--ink-obsidian);
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased selection:bg-gold/25 selection:text-obsidian;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-serif tracking-tight text-obsidian;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-serif);
+    letter-spacing: -0.015em;
+  }
+
+  .price-php {
+    font-variant-numeric: tabular-nums;
+  }
+}
