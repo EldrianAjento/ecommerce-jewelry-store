@@ -1,0 +1,122 @@
+import { z } from "zod";
+
+export const newsletterSchema = z.object({
+  email: z.string().trim().email("Please enter a valid email address."),
+});
+
+export const contactFormSchema = z.object({
+  fullName: z.string().trim().min(2, "Please enter your name.").max(100),
+  email: z.string().trim().email("Please enter a valid email address."),
+  subject: z.string().trim().min(3, "Please enter a subject.").max(120),
+  message: z
+    .string()
+    .trim()
+    .min(10, "Please share at least 10 characters so our concierge can assist.")
+    .max(2000),
+});
+
+export const couponCodeSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(3, "Enter a discount code.")
+    .max(32)
+    .transform((v) => v.toUpperCase()),
+  subtotalCentavos: z.number().int().nonnegative(),
+});
+
+export const phAddressSchema = z.object({
+  recipientName: z.string().trim().min(2, "Recipient name is required.").max(120),
+  email: z.string().trim().email("Valid email is required for order updates."),
+  phone: z
+    .string()
+    .trim()
+    .regex(
+      /^(\+63|0)9\d{9}$/,
+      "Enter a valid Philippine mobile number (e.g., +639171234567 or 09171234567)."
+    ),
+  streetLine1: z.string().trim().min(4, "Street address is required.").max(180),
+  streetLine2: z.string().trim().max(180).optional().default(""),
+  barangay: z.string().trim().min(2, "Barangay is required.").max(100),
+  cityMunicipality: z.string().trim().min(2, "City or municipality is required.").max(100),
+  province: z.string().trim().min(2, "Province is required.").max(100),
+  region: z.string().trim().min(2, "Region is required.").max(80),
+  postalCode: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, "Enter a valid 4-digit Philippine postal code."),
+  customerNotes: z.string().trim().max(500).optional().default(""),
+});
+
+export const checkoutRequestSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        variantId: z.string().min(1),
+        quantity: z.number().int().min(1).max(20),
+      })
+    )
+    .min(1, "Your shopping bag is empty."),
+  shippingZoneCode: z.enum(["METRO_MANILA", "LUZON", "VISAYAS", "MINDANAO"]),
+  shippingMethod: z.string().trim().min(2).max(100),
+  address: phAddressSchema,
+  couponCode: z.string().trim().max(32).optional().nullable(),
+  idempotencyKey: z.string().trim().min(16).max(128),
+});
+
+export const reviewSubmissionSchema = z.object({
+  productId: z.string().min(1),
+  rating: z.number().int().min(1).max(5),
+  title: z.string().trim().min(3, "Add a short headline.").max(120),
+  body: z.string().trim().min(15, "Share at least 15 characters.").max(1500),
+});
+
+export const authCredentialsSchema = z.object({
+  email: z.string().trim().email("Please enter a valid email address."),
+  password: z
+    .string()
+    .min(10, "Password must be at least 10 characters.")
+    .max(128),
+});
+
+export const registerSchema = authCredentialsSchema.extend({
+  fullName: z.string().trim().min(2, "Please enter your full name.").max(120),
+});
+
+export const adminProductSchema = z.object({
+  name: z.string().trim().min(3).max(160),
+  slug: z
+    .string()
+    .trim()
+    .min(3)
+    .max(160)
+    .regex(/^[a-z0-9-]+$/, "Slug must contain lowercase letters, numbers, and hyphens only."),
+  skuPrefix: z.string().trim().min(3).max(40),
+  categoryId: z.string().uuid(),
+  jewelryType: z.enum(["earring", "necklace", "ring", "bracelet", "pendant", "watch", "other"]),
+  shortDescription: z.string().trim().min(10).max(400),
+  description: z.string().trim().min(20).max(4000),
+  basePriceCentavos: z.number().int().min(100),
+  materialSummary: z.string().trim().min(2).max(120),
+  gemstoneSummary: z.string().trim().max(160).optional().default(""),
+  weightGrams: z.number().positive().optional().nullable(),
+  isBestseller: z.boolean().default(false),
+  isNewArrival: z.boolean().default(false),
+  isVtoEnabled: z.boolean().default(false),
+  status: z.enum(["draft", "active", "archived"]).default("draft"),
+});
+
+export const orderStatusUpdateSchema = z.object({
+  orderId: z.string().uuid(),
+  status: z.enum([
+    "pending_payment",
+    "paid",
+    "processing",
+    "shipped",
+    "delivered",
+    "cancelled",
+    "refunded",
+  ]),
+  courierName: z.string().trim().max(80).optional().nullable(),
+  trackingNumber: z.string().trim().max(120).optional().nullable(),
+});

@@ -1,0 +1,123 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { ProductCard } from "@/components/catalog/ProductCard";
+import { Button } from "@/components/ui/button";
+import { filterAndSortCatalogProducts } from "@/features/catalog/filter";
+import type { CatalogProduct, CatalogSortOption } from "@/types/catalog";
+
+interface BestSellersSectionProps {
+  products: CatalogProduct[];
+}
+
+const CATEGORY_TABS = [
+  { slug: "all", label: "All Best Sellers" },
+  { slug: "rings", label: "Rings" },
+  { slug: "necklaces", label: "Necklaces" },
+  { slug: "earrings", label: "Earrings" },
+  { slug: "bracelets", label: "Bracelets" },
+] as const;
+
+export function BestSellersSection({ products }: BestSellersSectionProps) {
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [sort, setSort] = useState<CatalogSortOption>("best-selling");
+
+  const displayed = useMemo(() => {
+    const filtered = filterAndSortCatalogProducts(products, {
+      category: selectedCategory,
+      sort,
+    });
+    return filtered.slice(0, 4);
+  }, [products, selectedCategory, sort]);
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-col justify-between gap-4 border-b border-sand pb-5 lg:flex-row lg:items-center">
+        <div
+          role="tablist"
+          aria-label="Filter bestsellers by category"
+          className="flex flex-wrap gap-2"
+        >
+          {CATEGORY_TABS.map((tab) => {
+            const active = selectedCategory === tab.slug;
+            return (
+              <button
+                key={tab.slug}
+                role="tab"
+                type="button"
+                aria-selected={active}
+                onClick={() => setSelectedCategory(tab.slug)}
+                className={`rounded-full border px-4 py-2 text-[16px] font-medium tracking-[0.13em] uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:px-5 sm:text-[17px] ${
+                  active
+                    ? "border-obsidian bg-obsidian text-ivory"
+                    : "border-sand bg-alabaster text-taupe hover:border-gold hover:text-obsidian"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-3">
+          <label
+            htmlFor="bestseller-sort"
+            className="text-xs font-medium tracking-[0.14em] text-taupe uppercase sm:text-sm"
+          >
+            Sort
+          </label>
+          <select
+            id="bestseller-sort"
+            value={sort}
+            onChange={(e) => setSort(e.target.value as CatalogSortOption)}
+            className="h-11 rounded-md border border-sand bg-alabaster px-4 text-sm font-medium text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          >
+            <option value="best-selling">Best Selling</option>
+            <option value="most-popular">Most Popular</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+            <option value="newest">Newest</option>
+          </select>
+        </div>
+      </div>
+
+      {displayed.length === 0 ? (
+        <div className="rounded-md border border-sand bg-champagne/40 p-10 text-center">
+          <p className="font-serif text-xl text-obsidian">
+            No bestsellers in this category yet.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setSelectedCategory("all")}
+            className="mt-4 border-gold text-obsidian hover:bg-champagne"
+          >
+            Show All Best Sellers
+          </Button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 min-[480px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 lg:gap-7">
+          {displayed.map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+      )}
+
+      <div className="flex justify-center pt-2">
+        <Button
+          asChild
+          variant="outline"
+          size="lg"
+          className="h-12 border-obsidian/30 bg-alabaster px-8 text-[17px] font-medium tracking-[0.15em] text-obsidian uppercase hover:border-gold hover:bg-champagne"
+        >
+          <Link href="/best-sellers">
+            View All Best Sellers
+            <ArrowRight className="ml-2 size-4" aria-hidden="true" />
+          </Link>
+        </Button>
+      </div>
+    </div>
+  );
+}

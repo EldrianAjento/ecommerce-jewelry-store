@@ -10,6 +10,28 @@
   --font-serif: var(--font-cormorant), Georgia, Cambria, "Times New Roman", serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
+  /* Elevated Global Typography Scale */
+  --text-xs: 1rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 1.125rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1.25rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.375rem;
+  --text-lg--line-height: 1.55;
+  --text-xl: 1.625rem;
+  --text-xl--line-height: 1.4;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 1.28;
+  --text-3xl: 2.375rem;
+  --text-3xl--line-height: 1.18;
+  --text-4xl: 3rem;
+  --text-4xl--line-height: 1.1;
+  --text-5xl: 3.75rem;
+  --text-5xl--line-height: 1.05;
+  --text-6xl: 4.75rem;
+  --text-6xl--line-height: 1.03;
+
   /* Border Radii — Architectural Quiet Luxury */
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.75);
@@ -67,6 +89,14 @@
 :root {
   --radius: 0.375rem;
 
+  /* Global Layout & Spacing System */
+  --container-max: 1680px;
+  --container-gutter: 1rem;
+  --section-py: 3.75rem;
+  --section-header-gap: 2rem;
+  --card-padding: 1.5rem;
+  --grid-gap: 1.5rem;
+
   /* Approved Quiet-Luxury Palette */
   --surface-ivory: #FAF8F4;
   --surface-alabaster: #FFFFFF;
@@ -118,6 +148,32 @@
   --sidebar-ring: var(--accent-gold);
 }
 
+@media (min-width: 768px) {
+  :root {
+    --container-gutter: 1.5rem;
+    --section-py: 4.5rem;
+    --section-header-gap: 2rem;
+    --card-padding: 1.5rem;
+    --grid-gap: 1.5rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --container-max: 1680px;
+    --section-py: 5.5rem;
+    --card-padding: 1.75rem;
+    --grid-gap: 1.75rem;
+  }
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --container-max: 1840px;
+    --section-py: 6.25rem;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -127,11 +183,13 @@
     scroll-behavior: smooth;
     background-color: var(--surface-ivory);
     color: var(--ink-obsidian);
+    font-size: 16px;
   }
 
   body {
-    @apply bg-background font-sans text-foreground antialiased selection:bg-gold/25 selection:text-obsidian;
+    @apply bg-background font-sans text-[18px] leading-relaxed text-foreground antialiased selection:bg-gold/25 selection:text-obsidian sm:text-[20px];
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overflow-x: clip;
   }
 
   h1,
@@ -143,6 +201,25 @@
 }
 
 @layer utilities {
+  /* Consistent global layout container: 100% mobile w/ padding -> min(96%, 1680px) desktop -> min(96%, 1840px) large desktop */
+  .atelier-container {
+    width: 100%;
+    max-width: var(--container-max);
+    margin-inline: auto;
+    padding-inline: var(--container-gutter);
+  }
+
+  @media (min-width: 768px) {
+    .atelier-container {
+      width: min(96%, var(--container-max));
+      padding-inline: 0;
+    }
+  }
+
+  .atelier-section {
+    padding-block: var(--section-py);
+  }
+
   .font-display {
     font-family: var(--font-serif);
     letter-spacing: -0.015em;

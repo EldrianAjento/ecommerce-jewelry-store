@@ -7,20 +7,26 @@
 /.next/
 /out/
 /build/
+/dist/
 .vercel
+.turbo
 
 # Testing
 /coverage
 /playwright-report
 /test-results
 
-# Environment variables (NEVER commit local or production secrets)
+# Environment variables & certificates (NEVER commit local or production secrets)
 .env
+.env.*
 .env*.local
-.env.development
-.env.production
-.env.test
 !.env.example
+*.pem
+*.key
+*.p12
+
+# Supabase local CLI temp files
+supabase/.temp/
 
 # Debug & logs
 npm-debug.log*

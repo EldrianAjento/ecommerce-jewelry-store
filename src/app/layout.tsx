@@ -1,9 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
+import { CartDrawer } from "@/components/cart/CartDrawer";
+import { SearchDialog } from "@/components/catalog/SearchDialog";
 import { MotionProvider } from "@/components/layout/MotionProvider";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { StoreProvider } from "@/components/providers/StoreProvider";
+import { getCatalogProducts } from "@/features/catalog/queries";
 import "./globals.css";
 
 const cormorantGaramond = Cormorant_Garamond({
@@ -22,11 +26,11 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: "Aurelia Atelier | Luxury Fine Jewelry Philippines",
+    default: "Aurelia Atelier | Luxury Fine Jewelry & Virtual Try-On Philippines",
     template: "%s | Aurelia Atelier",
   },
   description:
-    "Timeless fine jewelry crafted for the Philippines. Explore curated 18K gold, diamond, and South Sea pearl collections with interactive Virtual Try-On.",
+    "Timeless fine jewelry handcrafted in 18K solid gold, GIA-certified diamonds, and Philippine South Sea pearls. Discover our interactive split-screen viewer and Virtual Try-On Studio.",
 };
 
 export const viewport: Viewport = {
@@ -39,7 +43,9 @@ interface RootLayoutProps {
   children: ReactNode;
 }
 
-export default function RootLayout({ children }: RootLayoutProps) {
+export default async function RootLayout({ children }: RootLayoutProps) {
+  const { products } = await getCatalogProducts();
+
   return (
     <html
       lang="en-PH"
@@ -54,11 +60,15 @@ export default function RootLayout({ children }: RootLayoutProps) {
         </a>
 
         <MotionProvider>
-          <SiteHeader />
-          <main id="main-content" className="flex-1">
-            {children}
-          </main>
-          <SiteFooter />
+          <StoreProvider>
+            <SiteHeader />
+            <main id="main-content" className="flex-1">
+              {children}
+            </main>
+            <SiteFooter />
+            <CartDrawer />
+            <SearchDialog products={products} />
+          </StoreProvider>
         </MotionProvider>
       </body>
     </html>
