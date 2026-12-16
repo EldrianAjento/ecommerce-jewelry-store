@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -8,7 +15,9 @@ import {
   CheckCircle2,
   CreditCard,
   Lock,
+  MapPin,
   ShieldCheck,
+  Tag,
   Truck,
 } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
@@ -17,7 +26,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  normalizeShippingZoneCode,
+  type SavedCustomerAddress,
+} from "@/features/account/types";
 import { phAddressSchema } from "@/features/catalog/schemas";
+import { validateCouponAction } from "@/features/checkout/coupon-action";
 import {
   calculateShippingFeeCentavos,
   computeOrderTotalsCentavos,
@@ -30,13 +44,28 @@ interface CheckoutClientViewProps {
   shippingZones: ShippingZone[];
   defaultEmail?: string;
   defaultName?: string;
+  defaultPhone?: string;
+  savedAddresses?: SavedCustomerAddress[];
 }
 
 const FIELD_LABEL_CLASS =
   "text-sm leading-snug font-medium text-obsidian sm:text-base";
 
 const FIELD_INPUT_CLASS =
-  "h-11 w-full min-w-0 rounded-md border-sand bg-ivory px-3.5 text-sm text-obsidian placeholder:text-taupe/75 sm:h-12 sm:px-4 sm:text-base focus-visible:border-gold focus-visible:ring-gold/40";
+  "h-11 w-full min-w-0 rounded-md border-sand bg-ivory px-3.5 text-sm text-obsidian placeholder:text-taupe/75 sm:h-12 sm:px-4 sm:text-base focus-visible:border-gold focus-visible:ring-gold/40 aria-[invalid=true]:border-burgundy aria-[invalid=true]:ring-burgundy/30";
+
+const FIELD_ID_BY_KEY: Record<string, string> = {
+  recipientName: "chk-name",
+  email: "chk-email",
+  phone: "chk-phone",
+  streetLine1: "chk-street1",
+  streetLine2: "chk-street2",
+  barangay: "chk-barangay",
+  cityMunicipality: "chk-city",
+  province: "chk-province",
+  postalCode: "chk-postal",
+  customerNotes: "chk-notes",
+};
 
 function createCheckoutIdempotencyKey(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -48,16 +77,60 @@ export function CheckoutClientView({
   shippingZones,
   defaultEmail = "",
   defaultName = "",
+  defaultPhone = "",
+  savedAddresses = [],
 }: CheckoutClientViewProps) {
-  const { items, subtotalCentavos, appliedCouponCode, discountCentavos } =
-    useStore();
+  const {
+    items,
+    subtotalCentavos,
+    appliedCouponCode,
+    discountCentavos,
+    shippingZoneCode,
+    setShippingZoneCode,
+    setAppliedCoupon,
+  } = useStore();
 
-  const [zoneCode, setZoneCode] = useState(
-    shippingZones[0]?.code ?? "METRO_MANILA"
+  const defaultSaved =
+    savedAddresses.find((a) => a.isDefault) ?? savedAddresses[0] ?? null;
+
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(
+    defaultSaved?.id ?? null
   );
+  const [recipientName, setRecipientName] = useState(
+    defaultSaved?.recipientName || defaultName
+  );
+  const [email, setEmail] = useState(defaultEmail);
+  const [phone, setPhone] = useState(defaultSaved?.phone || defaultPhone);
+  const [streetLine1, setStreetLine1] = useState(
+    defaultSaved?.streetLine1 ?? ""
+  );
+  const [streetLine2, setStreetLine2] = useState(
+    defaultSaved?.streetLine2 ?? ""
+  );
+  const [barangay, setBarangay] = useState(defaultSaved?.barangay ?? "");
+  const [cityMunicipality, setCityMunicipality] = useState(
+    defaultSaved?.cityMunicipality ?? ""
+  );
+  const [province, setProvince] = useState(defaultSaved?.province ?? "");
+  const [postalCode, setPostalCode] = useState(defaultSaved?.postalCode ?? "");
+  const [customerNotes, setCustomerNotes] = useState("");
+
+  const [couponInput, setCouponInput] = useState(appliedCouponCode ?? "");
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
+  const [couponFeedback, setCouponFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<string | null>(null);
+  const errorAlertRef = useRef<HTMLDivElement>(null);
   const idempotencyKeyRef = useRef<string>(createCheckoutIdempotencyKey());
+
+  const selectedZone =
+    shippingZones.find((z) => z.code === shippingZoneCode) ?? shippingZones[0];
+  const zoneCode = selectedZone?.code ?? shippingZoneCode;
 
   // Rotate idempotency key whenever the cart, shipping zone, or coupon changes
   // so an updated order payload can never collide with a previous checkout attempt.
@@ -79,9 +152,6 @@ export function CheckoutClientView({
     }
   }, [payloadFingerprint]);
 
-  const selectedZone =
-    shippingZones.find((z) => z.code === zoneCode) ?? shippingZones[0];
-
   const shippingFeeCentavos = selectedZone
     ? calculateShippingFeeCentavos(selectedZone, subtotalCentavos)
     : 0;
@@ -102,9 +172,74 @@ export function CheckoutClientView({
     [items]
   );
 
+  function applySavedAddress(address: SavedCustomerAddress) {
+    setSelectedAddressId(address.id);
+    setRecipientName(address.recipientName);
+    setPhone(address.phone);
+    setStreetLine1(address.streetLine1);
+    setStreetLine2(address.streetLine2);
+    setBarangay(address.barangay);
+    setCityMunicipality(address.cityMunicipality);
+    setProvince(address.province);
+    setPostalCode(address.postalCode);
+    setShippingZoneCode(normalizeShippingZoneCode(address.region));
+    setInvalidField(null);
+    setErrorMessage(null);
+  }
+
+  function clearFieldError(fieldKey: string) {
+    if (invalidField === fieldKey) {
+      setInvalidField(null);
+    }
+  }
+
+  async function handleApplyCoupon() {
+    const trimmed = couponInput.trim();
+    if (!trimmed) return;
+    setApplyingCoupon(true);
+    setCouponFeedback(null);
+
+    try {
+      const res = await validateCouponAction({
+        code: trimmed,
+        subtotalCentavos,
+      });
+
+      if (res.valid && res.code) {
+        setAppliedCoupon(res.code, res.discountCentavos);
+        setCouponInput(res.code);
+        setCouponFeedback({ type: "success", text: res.message });
+      } else {
+        setAppliedCoupon(null, 0);
+        setCouponFeedback({ type: "error", text: res.message });
+      }
+    } catch {
+      setCouponFeedback({
+        type: "error",
+        text: "Unable to verify discount code right now. Please try again.",
+      });
+    } finally {
+      setApplyingCoupon(false);
+    }
+  }
+
+  function handleCouponKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void handleApplyCoupon();
+    }
+  }
+
+  function handleRemoveCoupon() {
+    setAppliedCoupon(null, 0);
+    setCouponInput("");
+    setCouponFeedback(null);
+  }
+
   async function handleCheckoutSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
+    setInvalidField(null);
 
     if (items.length === 0) {
       setErrorMessage("Your shopping bag is empty.");
@@ -118,27 +253,38 @@ export function CheckoutClientView({
       return;
     }
 
-    const fd = new FormData(event.currentTarget);
     const addressInput = {
-      recipientName: String(fd.get("recipientName") ?? ""),
-      email: String(fd.get("email") ?? ""),
-      phone: String(fd.get("phone") ?? ""),
-      streetLine1: String(fd.get("streetLine1") ?? ""),
-      streetLine2: String(fd.get("streetLine2") ?? ""),
-      barangay: String(fd.get("barangay") ?? ""),
-      cityMunicipality: String(fd.get("cityMunicipality") ?? ""),
-      province: String(fd.get("province") ?? ""),
-      region: String(fd.get("region") ?? selectedZone?.name ?? "NCR"),
-      postalCode: String(fd.get("postalCode") ?? ""),
-      customerNotes: String(fd.get("customerNotes") ?? ""),
+      recipientName,
+      email,
+      phone,
+      streetLine1,
+      streetLine2,
+      barangay,
+      cityMunicipality,
+      province,
+      region: selectedZone.code,
+      postalCode,
+      customerNotes,
     };
 
     const validatedAddress = phAddressSchema.safeParse(addressInput);
     if (!validatedAddress.success) {
+      const firstIssue = validatedAddress.error.issues[0];
+      const fieldKey = firstIssue?.path[0] ? String(firstIssue.path[0]) : null;
+      setInvalidField(fieldKey);
       setErrorMessage(
-        validatedAddress.error.issues[0]?.message ??
+        firstIssue?.message ??
           "Please verify all Philippine shipping address fields."
       );
+      if (fieldKey && FIELD_ID_BY_KEY[fieldKey]) {
+        const el = document.getElementById(FIELD_ID_BY_KEY[fieldKey]);
+        if (el instanceof HTMLElement) {
+          el.focus();
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      } else {
+        requestAnimationFrame(() => errorAlertRef.current?.focus());
+      }
       return;
     }
 
@@ -153,7 +299,7 @@ export function CheckoutClientView({
             quantity: i.quantity,
           })),
           shippingZoneCode: zoneCode,
-          shippingMethod: selectedZone?.name ?? "Insured Standard Courier",
+          shippingMethod: selectedZone.name,
           address: validatedAddress.data,
           couponCode: appliedCouponCode,
           idempotencyKey: idempotencyKeyRef.current,
@@ -174,6 +320,7 @@ export function CheckoutClientView({
         setErrorMessage(
           data.error ?? "Unable to initiate PayMongo Checkout Session."
         );
+        requestAnimationFrame(() => errorAlertRef.current?.focus());
         return;
       }
 
@@ -182,6 +329,7 @@ export function CheckoutClientView({
       setErrorMessage(
         "Network error contacting checkout server. Please retry."
       );
+      requestAnimationFrame(() => errorAlertRef.current?.focus());
     } finally {
       setSubmitting(false);
     }
@@ -231,6 +379,66 @@ export function CheckoutClientView({
             </p>
           </div>
 
+          {savedAddresses.length > 0 ? (
+            <div className="space-y-2.5 rounded-md border border-sand/80 bg-ivory p-3.5 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-1.5 text-xs font-medium tracking-[0.14em] text-obsidian uppercase">
+                  <MapPin
+                    className="size-3.5 text-gold-deep"
+                    aria-hidden="true"
+                  />
+                  One-Tap Saved Addresses
+                </p>
+                <Link
+                  href="/account/addresses"
+                  className="text-xs text-gold-deep underline underline-offset-4 hover:text-obsidian"
+                >
+                  Manage addresses
+                </Link>
+              </div>
+              <div
+                role="group"
+                aria-label="Choose a saved Philippine shipping address"
+                className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+              >
+                {savedAddresses.map((addr) => {
+                  const isSelected = selectedAddressId === addr.id;
+                  return (
+                    <button
+                      key={addr.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => applySavedAddress(addr)}
+                      className={`rounded-md border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+                        isSelected
+                          ? "border-gold bg-champagne/55 text-obsidian"
+                          : "border-sand bg-alabaster text-obsidian hover:bg-champagne/30"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold tracking-wider uppercase">
+                          {addr.label}
+                        </span>
+                        {addr.isDefault ? (
+                          <span className="text-[10px] font-medium tracking-wider text-gold-deep uppercase">
+                            Default
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-1 truncate text-sm font-medium text-obsidian">
+                        {addr.recipientName}
+                      </p>
+                      <p className="mt-0.5 line-clamp-2 text-xs text-taupe">
+                        {addr.streetLine1}, Brgy. {addr.barangay},{" "}
+                        {addr.cityMunicipality} {addr.postalCode}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
           <div className="space-y-4 sm:space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
               <div className="space-y-1.5">
@@ -241,7 +449,13 @@ export function CheckoutClientView({
                   id="chk-name"
                   name="recipientName"
                   required
-                  defaultValue={defaultName}
+                  autoComplete="name"
+                  aria-invalid={invalidField === "recipientName"}
+                  value={recipientName}
+                  onChange={(e) => {
+                    setRecipientName(e.target.value);
+                    clearFieldError("recipientName");
+                  }}
                   placeholder="Clara Santos"
                   className={FIELD_INPUT_CLASS}
                 />
@@ -256,7 +470,13 @@ export function CheckoutClientView({
                   name="email"
                   type="email"
                   required
-                  defaultValue={defaultEmail}
+                  autoComplete="email"
+                  aria-invalid={invalidField === "email"}
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearFieldError("email");
+                  }}
                   placeholder="clara@example.ph"
                   className={FIELD_INPUT_CLASS}
                 />
@@ -273,7 +493,14 @@ export function CheckoutClientView({
                   name="phone"
                   type="tel"
                   required
-                  placeholder="+639171234567"
+                  autoComplete="tel"
+                  aria-invalid={invalidField === "phone"}
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    clearFieldError("phone");
+                  }}
+                  placeholder="+63 917 123 4567"
                   className={FIELD_INPUT_CLASS}
                 />
               </div>
@@ -285,7 +512,9 @@ export function CheckoutClientView({
                 <select
                   id="chk-zone"
                   value={zoneCode}
-                  onChange={(e) => setZoneCode(e.target.value)}
+                  onChange={(e) =>
+                    setShippingZoneCode(normalizeShippingZoneCode(e.target.value))
+                  }
                   className="h-11 w-full min-w-0 rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-gold focus-visible:ring-[3px] focus-visible:ring-gold/40 sm:h-12 sm:px-4 sm:text-base"
                 >
                   {shippingZones.map((zone) => (
@@ -307,6 +536,13 @@ export function CheckoutClientView({
                 id="chk-street1"
                 name="streetLine1"
                 required
+                autoComplete="address-line1"
+                aria-invalid={invalidField === "streetLine1"}
+                value={streetLine1}
+                onChange={(e) => {
+                  setStreetLine1(e.target.value);
+                  clearFieldError("streetLine1");
+                }}
                 placeholder="Unit 14B, One Rockwell West Tower"
                 className={FIELD_INPUT_CLASS}
               />
@@ -320,6 +556,13 @@ export function CheckoutClientView({
                 <Input
                   id="chk-street2"
                   name="streetLine2"
+                  autoComplete="address-line2"
+                  aria-invalid={invalidField === "streetLine2"}
+                  value={streetLine2}
+                  onChange={(e) => {
+                    setStreetLine2(e.target.value);
+                    clearFieldError("streetLine2");
+                  }}
                   placeholder="Rockwell Center"
                   className={FIELD_INPUT_CLASS}
                 />
@@ -333,6 +576,12 @@ export function CheckoutClientView({
                   id="chk-barangay"
                   name="barangay"
                   required
+                  aria-invalid={invalidField === "barangay"}
+                  value={barangay}
+                  onChange={(e) => {
+                    setBarangay(e.target.value);
+                    clearFieldError("barangay");
+                  }}
                   placeholder="Poblacion"
                   className={FIELD_INPUT_CLASS}
                 />
@@ -348,6 +597,13 @@ export function CheckoutClientView({
                   id="chk-city"
                   name="cityMunicipality"
                   required
+                  autoComplete="address-level2"
+                  aria-invalid={invalidField === "cityMunicipality"}
+                  value={cityMunicipality}
+                  onChange={(e) => {
+                    setCityMunicipality(e.target.value);
+                    clearFieldError("cityMunicipality");
+                  }}
                   placeholder="Makati City"
                   className={FIELD_INPUT_CLASS}
                 />
@@ -361,6 +617,13 @@ export function CheckoutClientView({
                   id="chk-province"
                   name="province"
                   required
+                  autoComplete="address-level1"
+                  aria-invalid={invalidField === "province"}
+                  value={province}
+                  onChange={(e) => {
+                    setProvince(e.target.value);
+                    clearFieldError("province");
+                  }}
                   placeholder="Metro Manila"
                   className={FIELD_INPUT_CLASS}
                 />
@@ -374,7 +637,15 @@ export function CheckoutClientView({
                   id="chk-postal"
                   name="postalCode"
                   required
+                  inputMode="numeric"
+                  autoComplete="postal-code"
                   maxLength={4}
+                  aria-invalid={invalidField === "postalCode"}
+                  value={postalCode}
+                  onChange={(e) => {
+                    setPostalCode(e.target.value);
+                    clearFieldError("postalCode");
+                  }}
                   placeholder="1200"
                   className={FIELD_INPUT_CLASS}
                 />
@@ -396,6 +667,12 @@ export function CheckoutClientView({
                 id="chk-notes"
                 name="customerNotes"
                 rows={3}
+                aria-invalid={invalidField === "customerNotes"}
+                value={customerNotes}
+                onChange={(e) => {
+                  setCustomerNotes(e.target.value);
+                  clearFieldError("customerNotes");
+                }}
                 placeholder="Complimentary handwritten gift card message or condo lobby instructions..."
                 className="min-h-24 w-full rounded-md border-sand bg-ivory px-3.5 py-2.5 text-sm leading-relaxed text-obsidian placeholder:text-taupe/75 focus-visible:border-gold focus-visible:ring-gold/40 sm:px-4 sm:py-3 sm:text-base"
               />
@@ -423,8 +700,9 @@ export function CheckoutClientView({
 
           <p className="text-xs leading-relaxed text-taupe sm:text-sm">
             You will be redirected to PayMongo&apos;s encrypted hosted checkout
-            to select your preferred Philippine payment channel. KASÉRA — Fine Jewelry
-            never collects or stores payment card numbers or e-wallet PINs.
+            to select your preferred Philippine payment channel. KASÉRA — Fine
+            Jewelry never collects or stores payment card numbers or e-wallet
+            PINs.
           </p>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -515,6 +793,72 @@ export function CheckoutClientView({
 
         <Separator className="bg-sand" />
 
+        {/* Privilege / Discount Code Controls directly in Checkout */}
+        <div className="space-y-2">
+          <label
+            htmlFor="chk-coupon"
+            className="text-xs font-medium tracking-wider text-taupe uppercase"
+          >
+            Privilege / Discount Code
+          </label>
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Tag
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-taupe"
+                aria-hidden="true"
+              />
+              <Input
+                id="chk-coupon"
+                value={couponInput}
+                onChange={(e) => setCouponInput(e.target.value)}
+                onKeyDown={handleCouponKeyDown}
+                placeholder="e.g. ATELIER10"
+                className="h-11 border-sand bg-ivory pl-9 text-sm uppercase focus-visible:border-gold focus-visible:ring-gold/40"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={applyingCoupon || !couponInput.trim()}
+              onClick={() => void handleApplyCoupon()}
+              className="h-11 border-gold/70 bg-champagne/40 px-4 text-sm text-obsidian hover:bg-champagne"
+            >
+              {applyingCoupon ? "..." : "Apply"}
+            </Button>
+            {appliedCouponCode ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleRemoveCoupon}
+                className="h-11 border-sand bg-ivory px-3 text-xs text-taupe hover:text-burgundy"
+              >
+                Remove
+              </Button>
+            ) : null}
+          </div>
+
+          {couponFeedback ? (
+            <p
+              role={couponFeedback.type === "error" ? "alert" : "status"}
+              className={`flex items-center gap-1.5 text-xs ${
+                couponFeedback.type === "success"
+                  ? "text-emerald"
+                  : "text-burgundy"
+              }`}
+            >
+              {couponFeedback.type === "success" ? (
+                <CheckCircle2
+                  className="size-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+              ) : null}
+              {couponFeedback.text}
+            </p>
+          ) : null}
+        </div>
+
+        <Separator className="bg-sand" />
+
         <dl className="space-y-2.5 text-sm sm:space-y-3 sm:text-base">
           <div className="flex items-center justify-between gap-3 text-taupe">
             <dt>Subtotal</dt>
@@ -570,8 +914,10 @@ export function CheckoutClientView({
 
         {errorMessage ? (
           <div
+            ref={errorAlertRef}
+            tabIndex={-1}
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-burgundy/40 bg-burgundy/5 p-3.5 text-xs leading-relaxed text-burgundy sm:text-sm"
+            className="flex items-start gap-2 rounded-md border border-burgundy/40 bg-burgundy/5 p-3.5 text-xs leading-relaxed text-burgundy outline-none focus-visible:ring-2 focus-visible:ring-burgundy/50 sm:text-sm"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>{errorMessage}</span>

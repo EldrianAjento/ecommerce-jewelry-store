@@ -201,7 +201,7 @@ export function ShopCatalogView({
                 setCategory(e.target.value);
                 setPage(1);
               }}
-              className="h-11 w-full rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian"
+              className="h-11 w-full rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-gold focus-visible:ring-[3px] focus-visible:ring-gold/40"
             >
               <option value="all">All Categories</option>
               {categories.map((c) => (
@@ -225,7 +225,7 @@ export function ShopCatalogView({
                 setCollection(e.target.value);
                 setPage(1);
               }}
-              className="h-11 w-full rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian"
+              className="h-11 w-full rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-gold focus-visible:ring-[3px] focus-visible:ring-gold/40"
             >
               <option value="all">All Collections</option>
               {collections.map((col) => (
@@ -248,7 +248,7 @@ export function ShopCatalogView({
               setPriceRangeId(e.target.value);
               setPage(1);
             }}
-            className="h-11 w-full rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian"
+            className="h-11 w-full rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-gold focus-visible:ring-[3px] focus-visible:ring-gold/40"
           >
             {PRICE_RANGES.map((range) => (
               <option key={range.id} value={range.id}>
@@ -269,7 +269,7 @@ export function ShopCatalogView({
               setMaterial(e.target.value);
               setPage(1);
             }}
-            className="h-11 w-full rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian"
+            className="h-11 w-full rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-gold focus-visible:ring-[3px] focus-visible:ring-gold/40"
           >
             <option value="all">All Precious Metals</option>
             {facets.materials.map((m) => (
@@ -291,7 +291,7 @@ export function ShopCatalogView({
               setColor(e.target.value);
               setPage(1);
             }}
-            className="h-11 w-full rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian"
+            className="h-11 w-full rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-gold focus-visible:ring-[3px] focus-visible:ring-gold/40"
           >
             <option value="all">All Finishes</option>
             {facets.colors.map((c) => (
@@ -313,7 +313,7 @@ export function ShopCatalogView({
               setSize(e.target.value);
               setPage(1);
             }}
-            className="h-11 w-full rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian"
+            className="h-11 w-full rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-gold focus-visible:ring-[3px] focus-visible:ring-gold/40"
           >
             <option value="all">All Sizes</option>
             {facets.sizes.map((s) => (

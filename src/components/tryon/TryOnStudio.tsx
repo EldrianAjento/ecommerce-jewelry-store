@@ -249,9 +249,9 @@ export function TryOnStudio({
   );
 
   const selectedProduct =
-    vtoProducts.find((p) => p.id === selectedProductId) ??
+    categoryProducts.find((p) => p.id === selectedProductId) ??
     categoryProducts[0] ??
-    vtoProducts[0];
+    null;
 
   const selectedVariant =
     selectedProduct?.variants.find((v) => v.id === selectedVariantId) ??
@@ -422,12 +422,15 @@ export function TryOnStudio({
 
   // MODE 1: Studio Model Preview (strictly separate from live camera tracking)
   useEffect(() => {
-    if (
-      mode !== "model" ||
-      !activeModel ||
-      !vtoAssetConfig ||
-      !canvasRef.current
-    ) {
+    if (mode !== "model" || !canvasRef.current) {
+      return;
+    }
+
+    if (!activeModel || !vtoAssetConfig) {
+      const ctx = canvasRef.current.getContext("2d");
+      if (ctx) {
+        ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+      }
       return;
     }
 
@@ -1360,16 +1363,54 @@ export function TryOnStudio({
     </div>
   );
 
+  if (vtoProducts.length === 0) {
+    return (
+      <div className="rounded-md border border-sand bg-alabaster px-6 py-16 text-center sm:py-20">
+        <span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full border border-sand bg-champagne/70 text-gold-deep">
+          <Sparkles className="size-6" aria-hidden="true" />
+        </span>
+        <h2 className="font-serif text-fluid-h2 font-medium text-obsidian">
+          Virtual Try-On Pieces Are Being Prepared
+        </h2>
+        <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-taupe sm:text-base">
+          There are currently no try-on calibrated pieces active in this
+          catalog. Explore our full fine jewelry collection or open the
+          split-screen viewer.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Button
+            asChild
+            className="bg-obsidian text-ivory hover:bg-obsidian/90"
+          >
+            <Link href="/shop">Explore Shop</Link>
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            className="border-gold/70 bg-ivory text-obsidian hover:bg-champagne"
+          >
+            <Link href="/viewer">Open Split Viewer</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,58%)_minmax(0,42%)] lg:items-start xl:grid-cols-[minmax(0,60%)_minmax(0,40%)] xl:gap-8">
       {/* LEFT / PRIMARY PREVIEW STAGE */}
       <div className="min-w-0 space-y-4">
         {/* Top Mode & Camera Control Toolbar — placed cleanly ABOVE canvas so it never obscures the face/jewelry */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sand bg-alabaster p-2.5 sm:p-3">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div
+            role="group"
+            aria-label="Try-on preview mode"
+            className="flex flex-wrap items-center gap-1.5 sm:gap-2"
+          >
             <Button
               type="button"
               size="sm"
+              aria-pressed={mode === "model"}
               variant={mode === "model" ? "default" : "outline"}
               onClick={() => {
                 stopLiveCamera();
@@ -1388,6 +1429,7 @@ export function TryOnStudio({
             <Button
               type="button"
               size="sm"
+              aria-pressed={mode === "photo"}
               variant={mode === "photo" ? "default" : "outline"}
               onClick={() => fileInputRef.current?.click()}
               className={`h-9 px-3 text-xs sm:h-10 sm:px-3.5 sm:text-sm ${
@@ -1414,6 +1456,7 @@ export function TryOnStudio({
               <Button
                 type="button"
                 size="sm"
+                aria-pressed={true}
                 variant="destructive"
                 onClick={handleStopCamera}
                 className="h-9 px-3 text-xs sm:h-10 sm:px-3.5 sm:text-sm"
@@ -1425,6 +1468,7 @@ export function TryOnStudio({
               <Button
                 type="button"
                 size="sm"
+                aria-pressed={false}
                 variant="outline"
                 onClick={() => setMode("camera")}
                 className="h-9 border-gold/70 bg-champagne/50 px-3 text-xs text-obsidian hover:bg-champagne sm:h-10 sm:px-3.5 sm:text-sm"
@@ -1501,6 +1545,23 @@ export function TryOnStudio({
             aria-label="Virtual Try-On interactive preview canvas"
           />
 
+          {/* Empty Category / Missing Studio Model Overlay */}
+          {mode === "model" && (!selectedProduct || !activeModel) ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-ivory/94 p-6 text-center backdrop-blur-sm">
+              <Sparkles className="mb-3 size-8 text-gold-deep" aria-hidden="true" />
+              <p className="font-serif text-xl font-medium text-obsidian sm:text-2xl">
+                {!selectedProduct
+                  ? `No ${activeCategoryMeta?.label ?? "Jewelry"} Try-On Pieces Available`
+                  : "Studio Model Unavailable"}
+              </p>
+              <p className="mt-2 max-w-sm text-sm text-taupe">
+                {!selectedProduct
+                  ? "Choose another jewelry category to preview calibrated pieces in the studio."
+                  : "Switch to Upload Photo or Live Camera to try on this piece locally."}
+              </p>
+            </div>
+          ) : null}
+
           {/* Camera Permission Fallback Overlay */}
           {telemetry.trackingState === "camera-denied" ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-ivory/94 p-6 text-center backdrop-blur-sm">
@@ -1573,7 +1634,7 @@ export function TryOnStudio({
         {/* MOBILE QUICK CONTROLS: Horizontal Category Toolbar + Quick Piece Strip + Bottom Sheet */}
         <div className="space-y-3 rounded-md border border-sand bg-alabaster p-3.5 lg:hidden">
           <div
-            role="tablist"
+            role="group"
             aria-label="Jewelry categories"
             className="flex gap-2 overflow-x-auto pb-1"
           >
@@ -1583,10 +1644,9 @@ export function TryOnStudio({
                 <button
                   key={cat.id}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
+                  aria-pressed={active}
                   onClick={() => handleCategoryChange(cat.id)}
-                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium tracking-wider uppercase transition-colors ${
+                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium tracking-wider uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
                     active
                       ? "border-obsidian bg-obsidian text-ivory"
                       : "border-sand bg-ivory text-taupe hover:border-gold hover:text-obsidian"
@@ -1599,7 +1659,11 @@ export function TryOnStudio({
           </div>
 
           {activeCategory === "ring" ? (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <div
+              role="group"
+              aria-label="Select finger"
+              className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+            >
               <span className="shrink-0 text-xs font-medium text-taupe">
                 Finger:
               </span>
@@ -1607,10 +1671,11 @@ export function TryOnStudio({
                 <button
                   key={f.id}
                   type="button"
+                  aria-pressed={adjustment.selectedFinger === f.id}
                   onClick={() =>
                     setAdjustment((prev) => ({ ...prev, selectedFinger: f.id }))
                   }
-                  className={`shrink-0 rounded-full border px-3 py-1 text-xs ${
+                  className={`shrink-0 rounded-full border px-3 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
                     adjustment.selectedFinger === f.id
                       ? "border-gold bg-champagne font-medium text-obsidian"
                       : "border-sand bg-ivory text-taupe"
@@ -1623,47 +1688,55 @@ export function TryOnStudio({
           ) : null}
 
           {/* Horizontal Quick-Pick Product Strip */}
-          <div className="flex gap-2.5 overflow-x-auto pb-1">
-            {categoryProducts.map((product) => {
-              const isSelected = product.id === selectedProduct?.id;
-              const img =
-                product.images.find((i) => i.isPrimary)?.url ??
-                product.images[0]?.url ??
-                "/images/prod-ring-solitaire.jpg";
-              return (
-                <button
-                  key={product.id}
-                  type="button"
-                  onClick={() => handleSelectProduct(product)}
-                  className={`flex w-36 shrink-0 flex-col overflow-hidden rounded-md border text-left transition-all ${
-                    isSelected
-                      ? "border-gold bg-champagne/60 ring-2 ring-gold/40"
-                      : "border-sand bg-ivory"
-                  }`}
-                >
-                  <div className="relative aspect-square w-full bg-champagne/40">
-                    <Image
-                      src={img}
-                      alt={product.name}
-                      fill
-                      sizes="144px"
-                      className="object-cover"
-                    />
-                  </div>
-                  <div className="p-2">
-                    <p className="line-clamp-1 font-serif text-sm font-medium text-obsidian">
-                      {product.name}
-                    </p>
-                    <p className="price-php text-xs font-semibold text-obsidian">
-                      {formatPhpFromCentavos(product.basePriceCentavos, {
-                        trimZeroCentavos: true,
-                      })}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+          {categoryProducts.length === 0 ? (
+            <p className="rounded-md border border-sand bg-ivory px-3.5 py-3 text-xs text-taupe">
+              No Virtual Try-On pieces available in this category yet. Select
+              another category above.
+            </p>
+          ) : (
+            <div className="flex gap-2.5 overflow-x-auto pb-1">
+              {categoryProducts.map((product) => {
+                const isSelected = product.id === selectedProduct?.id;
+                const img =
+                  product.images.find((i) => i.isPrimary)?.url ??
+                  product.images[0]?.url ??
+                  "/images/prod-ring-solitaire.jpg";
+                return (
+                  <button
+                    key={product.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => handleSelectProduct(product)}
+                    className={`flex w-36 shrink-0 flex-col overflow-hidden rounded-md border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+                      isSelected
+                        ? "border-gold bg-champagne/60 ring-2 ring-gold/40"
+                        : "border-sand bg-ivory"
+                    }`}
+                  >
+                    <div className="relative aspect-square w-full bg-champagne/40">
+                      <Image
+                        src={img}
+                        alt={product.name}
+                        fill
+                        sizes="144px"
+                        className="object-cover"
+                      />
+                    </div>
+                    <div className="p-2">
+                      <p className="line-clamp-1 font-serif text-sm font-medium text-obsidian">
+                        {product.name}
+                      </p>
+                      <p className="price-php text-xs font-semibold text-obsidian">
+                        {formatPhpFromCentavos(product.basePriceCentavos, {
+                          trimZeroCentavos: true,
+                        })}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <div className="flex items-center gap-2 pt-1">
             <Sheet
@@ -1700,13 +1773,18 @@ export function TryOnStudio({
                       <p className="text-xs font-semibold tracking-wider text-obsidian uppercase">
                         Switch Studio Model
                       </p>
-                      <div className="flex flex-wrap gap-2">
+                      <div
+                        role="group"
+                        aria-label="Switch studio model"
+                        className="flex flex-wrap gap-2"
+                      >
                         {categoryModels.map((m) => (
                           <button
                             key={m.id}
                             type="button"
+                            aria-pressed={activeModel?.id === m.id}
                             onClick={() => setSelectedModelId(m.id)}
-                            className={`rounded-full border px-3.5 py-1.5 text-xs ${
+                            className={`rounded-full border px-3.5 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
                               activeModel?.id === m.id
                                 ? "border-gold bg-champagne font-medium text-obsidian"
                                 : "border-sand bg-alabaster text-taupe"
@@ -1745,7 +1823,11 @@ export function TryOnStudio({
 
         {/* Studio Model Switcher (Desktop Mode 1) */}
         {mode === "model" && categoryModels.length > 1 ? (
-          <div className="hidden flex-wrap items-center gap-2 rounded-md border border-sand bg-alabaster p-3.5 lg:flex">
+          <div
+            role="group"
+            aria-label="Switch studio model"
+            className="hidden flex-wrap items-center gap-2 rounded-md border border-sand bg-alabaster p-3.5 lg:flex"
+          >
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-taupe">
               <ImageIcon
                 className="size-4 text-gold-deep"
@@ -1757,8 +1839,9 @@ export function TryOnStudio({
               <button
                 key={m.id}
                 type="button"
+                aria-pressed={activeModel?.id === m.id}
                 onClick={() => setSelectedModelId(m.id)}
-                className={`rounded-full border px-3.5 py-1.5 text-xs transition-colors ${
+                className={`rounded-full border px-3.5 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
                   activeModel?.id === m.id
                     ? "border-gold bg-champagne font-medium text-obsidian"
                     : "border-sand bg-ivory text-taupe hover:border-gold/70 hover:text-obsidian"
@@ -1796,15 +1879,20 @@ export function TryOnStudio({
           <p className="text-xs font-semibold tracking-[0.18em] text-gold-deep uppercase">
             1. Select Jewelry Category
           </p>
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <div
+            role="group"
+            aria-label="Select jewelry category"
+            className="mt-3 grid grid-cols-2 gap-2.5"
+          >
             {VTO_CATEGORIES.map((cat) => {
               const active = activeCategory === cat.id;
               return (
                 <button
                   key={cat.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => handleCategoryChange(cat.id)}
-                  className={`rounded-md border px-3.5 py-2.5 text-sm font-medium tracking-wider uppercase transition-colors ${
+                  className={`rounded-md border px-3.5 py-2.5 text-sm font-medium tracking-wider uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
                     active
                       ? "border-obsidian bg-obsidian text-ivory"
                       : "border-sand bg-ivory text-taupe hover:border-gold hover:text-obsidian"
@@ -1821,52 +1909,59 @@ export function TryOnStudio({
           <p className="text-xs font-semibold tracking-[0.18em] text-gold-deep uppercase">
             2. Choose Piece to Equip ({categoryProducts.length})
           </p>
-          <div className="mt-3 grid max-h-88 grid-cols-2 gap-3.5 overflow-y-auto pr-1">
-            {categoryProducts.map((product) => {
-              const isSelected = product.id === selectedProduct?.id;
-              const img =
-                product.images.find((i) => i.isPrimary)?.url ??
-                product.images[0]?.url ??
-                "/images/prod-ring-solitaire.jpg";
-              return (
-                <button
-                  key={product.id}
-                  type="button"
-                  onClick={() => handleSelectProduct(product)}
-                  className={`flex flex-col overflow-hidden rounded-md border text-left transition-all ${
-                    isSelected
-                      ? "border-gold bg-champagne/55 ring-2 ring-gold/40"
-                      : "border-sand bg-ivory hover:border-gold/70"
-                  }`}
-                >
-                  <div className="relative aspect-square w-full bg-champagne/40">
-                    <Image
-                      src={img}
-                      alt={product.name}
-                      fill
-                      sizes="220px"
-                      className="object-cover"
-                    />
-                    {isSelected ? (
-                      <span className="absolute top-2 left-2 rounded-full bg-obsidian/90 px-2.5 py-0.5 text-[11px] font-medium tracking-wider text-ivory uppercase">
-                        Equipped
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="p-3">
-                    <p className="line-clamp-2 font-serif text-base leading-snug font-medium text-obsidian">
-                      {product.name}
-                    </p>
-                    <p className="price-php mt-1 text-sm font-semibold text-obsidian">
-                      {formatPhpFromCentavos(product.basePriceCentavos, {
-                        trimZeroCentavos: true,
-                      })}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+          {categoryProducts.length === 0 ? (
+            <div className="mt-3 rounded-md border border-sand bg-ivory p-5 text-center text-sm text-taupe">
+              No try-on calibrated pieces are currently active in this category.
+            </div>
+          ) : (
+            <div className="mt-3 grid max-h-88 grid-cols-2 gap-3.5 overflow-y-auto pr-1">
+              {categoryProducts.map((product) => {
+                const isSelected = product.id === selectedProduct?.id;
+                const img =
+                  product.images.find((i) => i.isPrimary)?.url ??
+                  product.images[0]?.url ??
+                  "/images/prod-ring-solitaire.jpg";
+                return (
+                  <button
+                    key={product.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => handleSelectProduct(product)}
+                    className={`flex flex-col overflow-hidden rounded-md border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+                      isSelected
+                        ? "border-gold bg-champagne/55 ring-2 ring-gold/40"
+                        : "border-sand bg-ivory hover:border-gold/70"
+                    }`}
+                  >
+                    <div className="relative aspect-square w-full bg-champagne/40">
+                      <Image
+                        src={img}
+                        alt={product.name}
+                        fill
+                        sizes="220px"
+                        className="object-cover"
+                      />
+                      {isSelected ? (
+                        <span className="absolute top-2 left-2 rounded-full bg-obsidian/90 px-2.5 py-0.5 text-[11px] font-medium tracking-wider text-ivory uppercase">
+                          Equipped
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="p-3">
+                      <p className="line-clamp-2 font-serif text-base leading-snug font-medium text-obsidian">
+                        {product.name}
+                      </p>
+                      <p className="price-php mt-1 text-sm font-semibold text-obsidian">
+                        {formatPhpFromCentavos(product.basePriceCentavos, {
+                          trimZeroCentavos: true,
+                        })}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Selected Jewelry Details, Variants & Direct Add to Bag */}
@@ -1913,13 +2008,18 @@ export function TryOnStudio({
               <p className="text-xs font-semibold tracking-[0.14em] text-obsidian uppercase">
                 Select Variation
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div
+                role="group"
+                aria-label="Select variation"
+                className="flex flex-wrap gap-2"
+              >
                 {selectedProduct.variants.map((variant) => (
                   <button
                     key={variant.id}
                     type="button"
+                    aria-pressed={variant.id === selectedVariant?.id}
                     onClick={() => setSelectedVariantId(variant.id)}
-                    className={`rounded-md border px-3 py-1.5 text-xs transition-colors sm:text-sm ${
+                    className={`rounded-md border px-3 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:text-sm ${
                       variant.id === selectedVariant?.id
                         ? "border-gold bg-champagne font-medium text-obsidian"
                         : "border-sand bg-ivory text-taupe hover:text-obsidian"

@@ -215,7 +215,7 @@ export default async function HomePage() {
               >
                 <div>
                   <span className="text-xs font-medium tracking-[0.2em] text-gold-deep uppercase">
-                    0{idx + 1}
+                    {String(idx + 1).padStart(2, "0")}
                   </span>
                   <h3 className="mt-2 font-serif text-fluid-h3 font-medium text-obsidian sm:mt-3">
                     {collection.name}

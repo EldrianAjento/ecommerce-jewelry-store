@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { Gem, Sparkles } from "lucide-react";
+import { Gem } from "lucide-react";
 import { Container } from "@/components/layout/Container";
+import { DesktopNavLinks } from "@/components/layout/DesktopNavLinks";
 import { HeaderActions } from "@/components/layout/HeaderActions";
 import { MobileNavMenu } from "@/components/layout/MobileNavMenu";
 import { getCurrentProfile } from "@/features/auth/guards";
@@ -47,26 +48,7 @@ export async function SiteHeader() {
           </Link>
         </div>
 
-        <nav
-          aria-label="Primary navigation"
-          className="hidden min-w-0 flex-1 items-center justify-center gap-2.5 whitespace-nowrap xl:flex min-[1366px]:gap-3.5 min-[1440px]:gap-5 2xl:gap-7"
-        >
-          {PRIMARY_NAV_ITEMS.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="inline-flex items-center gap-1 rounded-sm px-1 py-2 text-[12px] font-medium tracking-[0.06em] text-obsidian/85 uppercase transition-colors hover:text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold min-[1366px]:px-1.5 min-[1366px]:text-[12.5px] min-[1440px]:text-[13.5px] 2xl:px-2 2xl:text-[14.5px]"
-            >
-              {item.href === "/try-on" ? (
-                <Sparkles
-                  className="size-3.5 shrink-0 text-gold-deep"
-                  aria-hidden="true"
-                />
-              ) : null}
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+        <DesktopNavLinks items={PRIMARY_NAV_ITEMS} />
 
         <div className="shrink-0">
           <HeaderActions

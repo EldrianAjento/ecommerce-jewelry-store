@@ -1,7 +1,13 @@
 import { CheckoutClientView } from "@/components/cart/CheckoutClientView";
 import { Container } from "@/components/layout/Container";
+import {
+  mapCustomerAddressRow,
+  type SavedCustomerAddress,
+} from "@/features/account/types";
 import { getCurrentProfile } from "@/features/auth/guards";
 import { getShippingZones } from "@/features/catalog/queries";
+import { isSupabaseClientEnvConfigured } from "@/lib/env";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata = {
   title: "Secure Checkout",
@@ -14,6 +20,27 @@ export default async function CheckoutPage() {
     getShippingZones(),
     getCurrentProfile(),
   ]);
+
+  let savedAddresses: SavedCustomerAddress[] = [];
+  if (profile && isSupabaseClientEnvConfigured()) {
+    try {
+      const supabase = await createServerSupabaseClient();
+      const { data, error } = await supabase
+        .from("customer_addresses")
+        .select("*")
+        .eq("user_id", profile.id)
+        .order("is_default", { ascending: false })
+        .order("created_at", { ascending: false });
+
+      if (!error && Array.isArray(data)) {
+        savedAddresses = (data as unknown as Array<Record<string, unknown>>).map(
+          mapCustomerAddressRow
+        );
+      }
+    } catch {
+      savedAddresses = [];
+    }
+  }
 
   return (
     <div className="overflow-x-clip bg-ivory py-8 sm:py-12 lg:py-14">
@@ -35,6 +62,8 @@ export default async function CheckoutPage() {
           shippingZones={shippingZones}
           defaultEmail={profile?.email ?? ""}
           defaultName={profile?.fullName ?? ""}
+          defaultPhone={profile?.phone ?? ""}
+          savedAddresses={savedAddresses}
         />
       </Container>
     </div>

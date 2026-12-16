@@ -23,14 +23,25 @@ interface ContactApiResponse {
   error?: string;
 }
 
+const CONTACT_FIELD_IDS: Record<string, string> = {
+  fullName: "contact-name",
+  email: "contact-email",
+  phone: "contact-phone",
+  category: "contact-category",
+  subject: "contact-subject",
+  message: "contact-message",
+};
+
 export function ContactForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [invalidField, setInvalidField] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<SubmissionFeedback>({
     status: "idle",
   });
 
   const submittingRef = useRef(false);
   const formLoadedAtRef = useRef<number | null>(null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     formLoadedAtRef.current = Date.now();
@@ -57,15 +68,25 @@ export function ContactForm() {
 
     const parsed = contactFormSchema.safeParse(payload);
     if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      const fieldKey = firstIssue?.path[0] ? String(firstIssue.path[0]) : null;
+      setInvalidField(fieldKey);
       setFeedback({
         status: "error",
         message:
-          parsed.error.issues[0]?.message ??
+          firstIssue?.message ??
           "Please review all required fields and try again.",
       });
+      if (fieldKey && CONTACT_FIELD_IDS[fieldKey]) {
+        const el = document.getElementById(CONTACT_FIELD_IDS[fieldKey]);
+        if (el instanceof HTMLElement) {
+          el.focus();
+        }
+      }
       return;
     }
 
+    setInvalidField(null);
     submittingRef.current = true;
     setIsSubmitting(true);
     setFeedback({ status: "idle" });
@@ -97,6 +118,7 @@ export function ContactForm() {
             data.error ??
             "We could not send your inquiry right now. Please try again in a moment.",
         });
+        requestAnimationFrame(() => feedbackRef.current?.focus());
         return;
       }
 
@@ -115,6 +137,7 @@ export function ContactForm() {
         message:
           "Unable to connect right now. Please check your internet connection and try again.",
       });
+      requestAnimationFrame(() => feedbackRef.current?.focus());
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
@@ -147,7 +170,10 @@ export function ContactForm() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="contact-name">
-              Full Name <span className="text-gold-deep">*</span>
+              Full Name{" "}
+              <span aria-hidden="true" className="text-gold-deep">
+                *
+              </span>
             </Label>
             <Input
               id="contact-name"
@@ -155,13 +181,20 @@ export function ContactForm() {
               required
               disabled={isSubmitting}
               autoComplete="name"
+              aria-invalid={invalidField === "fullName"}
+              onChange={() => {
+                if (invalidField === "fullName") setInvalidField(null);
+              }}
               placeholder="Clara Santos"
-              className="border-sand bg-ivory"
+              className="border-sand bg-ivory aria-[invalid=true]:border-burgundy"
             />
           </div>
           <div className="space-y-2">
             <Label htmlFor="contact-email">
-              Email Address <span className="text-gold-deep">*</span>
+              Email Address{" "}
+              <span aria-hidden="true" className="text-gold-deep">
+                *
+              </span>
             </Label>
             <Input
               id="contact-email"
@@ -170,8 +203,12 @@ export function ContactForm() {
               required
               disabled={isSubmitting}
               autoComplete="email"
+              aria-invalid={invalidField === "email"}
+              onChange={() => {
+                if (invalidField === "email") setInvalidField(null);
+              }}
               placeholder="clara@example.ph"
-              className="border-sand bg-ivory"
+              className="border-sand bg-ivory aria-[invalid=true]:border-burgundy"
             />
           </div>
         </div>
@@ -188,8 +225,12 @@ export function ContactForm() {
               type="tel"
               disabled={isSubmitting}
               autoComplete="tel"
+              aria-invalid={invalidField === "phone"}
+              onChange={() => {
+                if (invalidField === "phone") setInvalidField(null);
+              }}
               placeholder="+63 936 920 9862"
-              className="border-sand bg-ivory"
+              className="border-sand bg-ivory aria-[invalid=true]:border-burgundy"
             />
           </div>
           <div className="space-y-2">
@@ -202,7 +243,11 @@ export function ContactForm() {
               name="category"
               disabled={isSubmitting}
               defaultValue=""
-              className="flex h-11 w-full rounded-md border border-sand bg-ivory px-3.5 py-2 text-sm text-obsidian transition-colors focus-visible:border-gold focus-visible:ring-2 focus-visible:ring-gold/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:h-12 sm:text-[15px]"
+              aria-invalid={invalidField === "category"}
+              onChange={() => {
+                if (invalidField === "category") setInvalidField(null);
+              }}
+              className="flex h-11 w-full rounded-md border border-sand bg-ivory px-3.5 py-2 text-sm text-obsidian transition-colors focus-visible:border-gold focus-visible:ring-2 focus-visible:ring-gold/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-burgundy sm:h-12 sm:text-[15px]"
             >
               <option value="">Select a topic...</option>
               {CONCIERGE_INQUIRY_CATEGORIES.map((category) => (
@@ -216,21 +261,31 @@ export function ContactForm() {
 
         <div className="space-y-2">
           <Label htmlFor="contact-subject">
-            Subject <span className="text-gold-deep">*</span>
+            Subject{" "}
+            <span aria-hidden="true" className="text-gold-deep">
+              *
+            </span>
           </Label>
           <Input
             id="contact-subject"
             name="subject"
             required
             disabled={isSubmitting}
+            aria-invalid={invalidField === "subject"}
+            onChange={() => {
+              if (invalidField === "subject") setInvalidField(null);
+            }}
             placeholder="Ring sizing consultation or order inquiry"
-            className="border-sand bg-ivory"
+            className="border-sand bg-ivory aria-[invalid=true]:border-burgundy"
           />
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="contact-message">
-            Message <span className="text-gold-deep">*</span>
+            Message{" "}
+            <span aria-hidden="true" className="text-gold-deep">
+              *
+            </span>
           </Label>
           <Textarea
             id="contact-message"
@@ -238,8 +293,12 @@ export function ContactForm() {
             rows={5}
             required
             disabled={isSubmitting}
+            aria-invalid={invalidField === "message"}
+            onChange={() => {
+              if (invalidField === "message") setInvalidField(null);
+            }}
             placeholder="Share details of the piece or occasion you are inquiring about..."
-            className="border-sand bg-ivory"
+            className="border-sand bg-ivory aria-[invalid=true]:border-burgundy"
           />
         </div>
 
@@ -299,9 +358,11 @@ export function ContactForm() {
 
       {feedback.status === "error" ? (
         <div
+          ref={feedbackRef}
+          tabIndex={-1}
           role="alert"
           aria-live="assertive"
-          className="rounded-md border border-burgundy/35 bg-burgundy/5 p-5 sm:p-6"
+          className="rounded-md border border-burgundy/35 bg-burgundy/5 p-5 outline-none focus-visible:ring-2 focus-visible:ring-burgundy/50 sm:p-6"
         >
           <div className="flex items-start gap-3.5">
             <AlertCircle

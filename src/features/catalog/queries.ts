@@ -233,7 +233,7 @@ export async function getProductReviews(
       let query = supabase
         .from("reviews")
         .select(
-          "id, product_id, rating, title, body, is_verified_purchase, created_at, profiles ( full_name ), products ( name, slug )"
+          "id, product_id, rating, title, body, author_display_name, is_verified_purchase, created_at, profiles ( full_name ), products ( name, slug )"
         )
         .eq("is_approved", true)
         .order("created_at", { ascending: false })
@@ -243,17 +243,52 @@ export async function getProductReviews(
         query = query.eq("product_id", productId);
       }
 
-      const { data, error } = await query;
-      if (!error && Array.isArray(data) && data.length > 0) {
-        return (data as unknown as Array<Record<string, unknown>>).map((row) => {
+      const primaryRes = await query;
+      let rows: Array<Record<string, unknown>> | null =
+        !primaryRes.error && Array.isArray(primaryRes.data)
+          ? (primaryRes.data as unknown as Array<Record<string, unknown>>)
+          : null;
+
+      // Graceful fallback if migration 20261216000004 (`author_display_name`) has not been applied yet
+      if (primaryRes.error) {
+        let fallbackQuery = supabase
+          .from("reviews")
+          .select(
+            "id, product_id, rating, title, body, is_verified_purchase, created_at, profiles ( full_name ), products ( name, slug )"
+          )
+          .eq("is_approved", true)
+          .order("created_at", { ascending: false })
+          .limit(20);
+
+        if (productId) {
+          fallbackQuery = fallbackQuery.eq("product_id", productId);
+        }
+
+        const fallbackRes = await fallbackQuery;
+        if (!fallbackRes.error && Array.isArray(fallbackRes.data)) {
+          rows = fallbackRes.data as unknown as Array<Record<string, unknown>>;
+        }
+      }
+
+      if (rows && rows.length > 0) {
+        return rows.map((row) => {
           const profile = row.profiles as Record<string, unknown> | null;
           const product = row.products as Record<string, unknown> | null;
+          const displayName =
+            typeof row.author_display_name === "string" &&
+            row.author_display_name.trim().length > 0
+              ? row.author_display_name.trim()
+              : typeof profile?.full_name === "string" &&
+                  profile.full_name.trim().length > 0
+                ? profile.full_name.trim()
+                : "Verified Client";
+
           return {
             id: String(row.id),
             productId: String(row.product_id),
             productName: String(product?.name ?? "Fine Jewelry"),
             productSlug: String(product?.slug ?? ""),
-            authorName: String(profile?.full_name || "Verified Client"),
+            authorName: displayName,
             location: "Philippines",
             rating: Number(row.rating ?? 5),
             title: String(row.title ?? ""),
@@ -439,11 +474,11 @@ function mapSupabaseProductRows(
                   | "middle"
                   | "pinky") ?? "ring",
               materialType:
-                meta.materialType === "gold" ||
-                meta.materialType === "rose_gold" ||
-                meta.materialType === "silver_platinum" ||
-                meta.materialType === "pearl" ||
-                meta.materialType === "diamond_gold"
+                meta.materialType === "yellow-gold" ||
+                meta.materialType === "champagne-gold" ||
+                meta.materialType === "rose-gold" ||
+                meta.materialType === "platinum" ||
+                meta.materialType === "pearl-gold"
                   ? meta.materialType
                   : undefined,
               wrapShading:

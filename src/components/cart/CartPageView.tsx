@@ -16,6 +16,7 @@ import { useStore } from "@/components/providers/StoreProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { normalizeShippingZoneCode } from "@/features/account/types";
 import { validateCouponAction } from "@/features/checkout/coupon-action";
 import {
   calculateShippingFeeCentavos,
@@ -34,14 +35,13 @@ export function CartPageView({ shippingZones }: CartPageViewProps) {
     subtotalCentavos,
     appliedCouponCode,
     discountCentavos,
+    shippingZoneCode,
+    setShippingZoneCode,
     updateQuantity,
     removeFromCart,
     setAppliedCoupon,
   } = useStore();
 
-  const [selectedZoneCode, setSelectedZoneCode] = useState(
-    shippingZones[0]?.code ?? "METRO_MANILA"
-  );
   const [couponInput, setCouponInput] = useState(appliedCouponCode ?? "");
   const [couponFeedback, setCouponFeedback] = useState<{
     type: "success" | "error";
@@ -50,7 +50,8 @@ export function CartPageView({ shippingZones }: CartPageViewProps) {
   const [applyingCoupon, setApplyingCoupon] = useState(false);
 
   const selectedZone =
-    shippingZones.find((z) => z.code === selectedZoneCode) ?? shippingZones[0];
+    shippingZones.find((z) => z.code === shippingZoneCode) ?? shippingZones[0];
+  const activeZoneCode = selectedZone?.code ?? shippingZoneCode;
 
   const shippingFeeCentavos = selectedZone
     ? calculateShippingFeeCentavos(selectedZone, subtotalCentavos)
@@ -228,9 +229,11 @@ export function CartPageView({ shippingZones }: CartPageViewProps) {
           </label>
           <select
             id="cart-shipping-zone"
-            value={selectedZoneCode}
-            onChange={(e) => setSelectedZoneCode(e.target.value)}
-            className="h-11 w-full rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian sm:h-12 sm:text-base"
+            value={activeZoneCode}
+            onChange={(e) =>
+              setShippingZoneCode(normalizeShippingZoneCode(e.target.value))
+            }
+            className="h-11 w-full rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-gold focus-visible:ring-[3px] focus-visible:ring-gold/40 sm:h-12 sm:text-base"
           >
             {shippingZones.map((zone) => (
               <option key={zone.code} value={zone.code}>

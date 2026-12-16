@@ -96,6 +96,34 @@ export const phAddressSchema = z.object({
   customerNotes: z.string().trim().max(500).optional().default(""),
 });
 
+export const SHIPPING_ZONE_CODES = [
+  "METRO_MANILA",
+  "LUZON",
+  "VISAYAS",
+  "MINDANAO",
+] as const;
+
+export type ShippingZoneCode = (typeof SHIPPING_ZONE_CODES)[number];
+
+export const savedAddressSchema = phAddressSchema
+  .omit({ email: true, customerNotes: true })
+  .extend({
+    label: z
+      .string()
+      .trim()
+      .min(2, "Address label is required (e.g., Home or Office).")
+      .max(40, "Address label must be 40 characters or fewer.")
+      .default("Home"),
+    region: z.enum(SHIPPING_ZONE_CODES, {
+      message: "Select a valid Philippine shipping region.",
+    }),
+    isDefault: z.boolean().optional().default(false),
+  });
+
+export const savedAddressIdSchema = z.object({
+  addressId: z.string().uuid("Invalid saved address identifier."),
+});
+
 export const checkoutRequestSchema = z.object({
   items: z
     .array(

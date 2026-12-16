@@ -10,6 +10,10 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import {
+  SHIPPING_ZONE_CODES,
+  type ShippingZoneCode,
+} from "@/features/catalog/schemas";
 import { validateCouponAction } from "@/features/checkout/coupon-action";
 import {
   MAX_CART_ITEM_QUANTITY,
@@ -29,8 +33,10 @@ interface StoreContextValue {
   searchOpen: boolean;
   appliedCouponCode: string | null;
   discountCentavos: number;
+  shippingZoneCode: ShippingZoneCode;
   setCartDrawerOpen: (open: boolean) => void;
   setSearchOpen: (open: boolean) => void;
+  setShippingZoneCode: (code: ShippingZoneCode) => void;
   addToCart: (
     product: CatalogProduct,
     variant: CatalogVariant,
@@ -48,6 +54,8 @@ interface StoreContextValue {
 const CART_STORAGE_KEY = "aurelia_cart_v1";
 const WISHLIST_STORAGE_KEY = "aurelia_wishlist_v1";
 const COUPON_STORAGE_KEY = "kasera_coupon_v1";
+const SHIPPING_ZONE_STORAGE_KEY = "kasera_shipping_zone_v1";
+const DEFAULT_SHIPPING_ZONE_JSON = '"METRO_MANILA"';
 const EMPTY_JSON = "[]";
 const MAX_ITEM_QUANTITY = MAX_CART_ITEM_QUANTITY;
 
@@ -66,6 +74,7 @@ function subscribeStorage(listener: () => void) {
       event.key === CART_STORAGE_KEY ||
       event.key === WISHLIST_STORAGE_KEY ||
       event.key === COUPON_STORAGE_KEY ||
+      event.key === SHIPPING_ZONE_STORAGE_KEY ||
       event.key === null
     ) {
       listener();
@@ -120,6 +129,11 @@ export function StoreProvider({
     subscribeStorage,
     () => readRawKey(COUPON_STORAGE_KEY),
     () => "null"
+  );
+  const rawShippingZone = useSyncExternalStore(
+    subscribeStorage,
+    () => readRawKey(SHIPPING_ZONE_STORAGE_KEY),
+    () => DEFAULT_SHIPPING_ZONE_JSON
   );
 
   const catalogByProductId = useMemo(
@@ -201,6 +215,21 @@ export function StoreProvider({
       return null;
     }
   }, [rawCoupon]);
+
+  const shippingZoneCode = useMemo<ShippingZoneCode>(() => {
+    try {
+      const parsed = JSON.parse(rawShippingZone) as unknown;
+      if (
+        typeof parsed === "string" &&
+        (SHIPPING_ZONE_CODES as readonly string[]).includes(parsed)
+      ) {
+        return parsed as ShippingZoneCode;
+      }
+      return "METRO_MANILA";
+    } catch {
+      return "METRO_MANILA";
+    }
+  }, [rawShippingZone]);
 
   const [cartDrawerOpen, setCartDrawerOpenRaw] = useState(false);
   const [searchOpen, setSearchOpenRaw] = useState(false);
@@ -407,6 +436,12 @@ export function StoreProvider({
     []
   );
 
+  const setShippingZoneCode = useCallback((code: ShippingZoneCode) => {
+    if ((SHIPPING_ZONE_CODES as readonly string[]).includes(code)) {
+      writeRawKey(SHIPPING_ZONE_STORAGE_KEY, code);
+    }
+  }, []);
+
   const appliedCouponCode = subtotalCentavos > 0 ? persistedCouponCode : null;
   const effectiveDiscountCentavos =
     appliedCouponCode && subtotalCentavos > 0
@@ -423,8 +458,10 @@ export function StoreProvider({
       searchOpen,
       appliedCouponCode,
       discountCentavos: effectiveDiscountCentavos,
+      shippingZoneCode,
       setCartDrawerOpen,
       setSearchOpen,
+      setShippingZoneCode,
       addToCart,
       updateQuantity,
       removeFromCart,
@@ -442,8 +479,10 @@ export function StoreProvider({
       searchOpen,
       appliedCouponCode,
       effectiveDiscountCentavos,
+      shippingZoneCode,
       setCartDrawerOpen,
       setSearchOpen,
+      setShippingZoneCode,
       addToCart,
       updateQuantity,
       removeFromCart,

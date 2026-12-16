@@ -681,6 +681,24 @@ export function solveBraceletPlacement(
   ];
 }
 
+function parseFiniteNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function parseAnchorPoint(value: unknown): { x: number; y: number } | null {
+  if (typeof value !== "object" || value === null) return null;
+  const record = value as Record<string, unknown>;
+  const x = parseFiniteNumber(record.x);
+  const y = parseFiniteNumber(record.y);
+  if (x === null || y === null) return null;
+  return { x, y };
+}
+
 /**
  * STUDIO MODEL PREVIEW SOLVER (Mode 1 — completely decoupled from live camera tracking)
  * Resolves calibrated anatomical placements on studio model photography.
@@ -690,14 +708,36 @@ export function solvePresetModelPlacements(
   config: VtoAssetConfig,
   manual: VtoManualAdjustment
 ): VtoPlacementTransform[] {
+  if (!anchors || typeof anchors !== "object") {
+    return [];
+  }
+
+  const safeScale =
+    Number.isFinite(config.defaultScale) && config.defaultScale > 0
+      ? config.defaultScale
+      : 1;
+  const safeOffsetX = Number.isFinite(config.offsetXNorm)
+    ? config.offsetXNorm
+    : 0;
+  const safeOffsetY = Number.isFinite(config.offsetYNorm)
+    ? config.offsetYNorm
+    : 0;
+  const safeRotDeg = Number.isFinite(config.rotationOffsetDeg)
+    ? config.rotationOffsetDeg
+    : 0;
+
   if (config.jewelryType === "earring") {
-    const left = anchors.leftEar as { x: number; y: number } | undefined;
-    const right = anchors.rightEar as { x: number; y: number } | undefined;
-    const faceWidth = Number(anchors.faceWidth ?? 0.388);
+    const left = parseAnchorPoint(anchors.leftEar);
+    const right = parseAnchorPoint(anchors.rightEar);
+    const parsedFaceWidth = parseFiniteNumber(anchors.faceWidth);
+    const faceWidth =
+      parsedFaceWidth !== null && parsedFaceWidth > 0.05
+        ? clamp(parsedFaceWidth, 0.08, 0.95)
+        : 0.388;
     // True-to-size calibration against ~135 mm adult bizygomatic width (28 mm drop -> 8.5 mm W; 15 mm huggie -> 6.7 mm W)
     const trueWidthMm = clamp(resolveTrueEarringWidthMm(config), 3.5, 28);
     const mmRatio = clamp(trueWidthMm / 135, 0.025, 0.22);
-    const widthNorm = faceWidth * mmRatio * config.defaultScale;
+    const widthNorm = faceWidth * mmRatio * safeScale;
 
     const list: VtoPlacementTransform[] = [];
     if (left) {
@@ -708,10 +748,10 @@ export function solvePresetModelPlacements(
             jewelryType: "earring",
             materialType: config.materialType,
             earringStyle: config.earringStyle ?? "drop",
-            x: left.x + config.offsetXNorm,
-            y: left.y + config.offsetYNorm,
+            x: left.x + safeOffsetX,
+            y: left.y + safeOffsetY,
             widthNorm,
-            rotationRad: degToRad(config.rotationOffsetDeg),
+            rotationRad: degToRad(safeRotDeg),
             flipX: false,
             opacity: 1,
             assetUrl: config.primaryAssetUrl,
@@ -730,10 +770,10 @@ export function solvePresetModelPlacements(
             jewelryType: "earring",
             materialType: config.materialType,
             earringStyle: config.earringStyle ?? "drop",
-            x: right.x - config.offsetXNorm,
-            y: right.y + config.offsetYNorm,
+            x: right.x - safeOffsetX,
+            y: right.y + safeOffsetY,
             widthNorm,
-            rotationRad: -degToRad(config.rotationOffsetDeg),
+            rotationRad: -degToRad(safeRotDeg),
             flipX: config.bilateralMode !== "pair_distinct",
             opacity: 1,
             assetUrl:
@@ -752,11 +792,17 @@ export function solvePresetModelPlacements(
   }
 
   if (config.jewelryType === "necklace") {
-    const neck = anchors.neckCenter as { x: number; y: number } | undefined;
-    const neckWidth = Number(
-      anchors.neckWidth ?? Number(anchors.shoulderWidth ?? 0.72) * 0.42
-    );
+    const neck = parseAnchorPoint(anchors.neckCenter);
     if (!neck) return [];
+    const parsedNeckWidth = parseFiniteNumber(anchors.neckWidth);
+    const parsedShoulderWidth = parseFiniteNumber(anchors.shoulderWidth);
+    const rawNeckWidth =
+      parsedNeckWidth !== null && parsedNeckWidth > 0.05
+        ? parsedNeckWidth
+        : (parsedShoulderWidth !== null && parsedShoulderWidth > 0.1
+            ? parsedShoulderWidth
+            : 0.72) * 0.42;
+    const neckWidth = clamp(rawNeckWidth, 0.08, 0.9);
     const dropRatio = clamp(config.necklaceDropRatio ?? 0.65, 0.4, 1.0);
     const drapeStretchY = clamp(0.9 + (dropRatio - 0.55) * 0.32, 0.85, 1.15);
 
@@ -766,10 +812,10 @@ export function solvePresetModelPlacements(
           id: "preset-necklace",
           jewelryType: "necklace",
           materialType: config.materialType,
-          x: neck.x + config.offsetXNorm,
-          y: neck.y + config.offsetYNorm,
-          widthNorm: neckWidth * config.defaultScale,
-          rotationRad: degToRad(config.rotationOffsetDeg),
+          x: neck.x + safeOffsetX,
+          y: neck.y + safeOffsetY,
+          widthNorm: neckWidth * safeScale,
+          rotationRad: degToRad(safeRotDeg),
           scaleX: 1,
           scaleY: drapeStretchY,
           opacity: 1,
@@ -785,34 +831,32 @@ export function solvePresetModelPlacements(
 
   if (config.jewelryType === "ring") {
     const finger = manual.selectedFinger ?? config.defaultFinger ?? "ring";
-    const slot = (anchors[finger] ?? anchors.ring) as
-      | {
-          x: number;
-          y: number;
-          angleDeg?: number;
-          width?: number;
-          archFactor?: number;
-        }
-      | undefined;
-    if (!slot) return [];
+    const rawSlot = anchors[finger] ?? anchors.ring;
+    const slotPoint = parseAnchorPoint(rawSlot);
+    if (!slotPoint) return [];
+    const slotRec = rawSlot as Record<string, unknown>;
+    const rawWidth = parseFiniteNumber(slotRec.width);
+    const slotWidth =
+      rawWidth !== null && rawWidth > 0.01 ? clamp(rawWidth, 0.02, 0.5) : 0.082;
+    const slotAngleDeg = parseFiniteNumber(slotRec.angleDeg) ?? 0;
+    const slotArchFactor = parseFiniteNumber(slotRec.archFactor);
+
     return [
       applyManualAdjustment(
         {
           id: `preset-ring-${finger}`,
           jewelryType: "ring",
           materialType: config.materialType,
-          x: slot.x + config.offsetXNorm,
-          y: slot.y + config.offsetYNorm,
-          widthNorm: Number(slot.width ?? 0.082) * config.defaultScale,
-          rotationRad: degToRad(
-            (slot.angleDeg ?? 0) + config.rotationOffsetDeg
-          ),
+          x: slotPoint.x + safeOffsetX,
+          y: slotPoint.y + safeOffsetY,
+          widthNorm: slotWidth * safeScale,
+          rotationRad: degToRad(slotAngleDeg + safeRotDeg),
           opacity: 1,
           assetUrl: config.primaryAssetUrl,
           anchorX: config.anchorX,
           anchorY: config.anchorY,
           wrapShading: config.wrapShading ?? true,
-          archFactor: slot.archFactor ?? config.archFactor ?? 0.085,
+          archFactor: slotArchFactor ?? config.archFactor ?? 0.085,
           wrapStrength: config.wrapStrength ?? 0.84,
           centerRigidSpan: config.centerRigidSpan ?? 0,
           raisedSetting:
@@ -824,34 +868,32 @@ export function solvePresetModelPlacements(
   }
 
   if (config.jewelryType === "bracelet") {
-    const wrist = anchors.wrist as
-      | {
-          x: number;
-          y: number;
-          angleDeg?: number;
-          width?: number;
-          archFactor?: number;
-        }
-      | undefined;
-    if (!wrist) return [];
+    const rawWrist = anchors.wrist;
+    const wristPoint = parseAnchorPoint(rawWrist);
+    if (!wristPoint) return [];
+    const wristRec = rawWrist as Record<string, unknown>;
+    const rawWidth = parseFiniteNumber(wristRec.width);
+    const wristWidth =
+      rawWidth !== null && rawWidth > 0.02 ? clamp(rawWidth, 0.05, 0.65) : 0.194;
+    const wristAngleDeg = parseFiniteNumber(wristRec.angleDeg) ?? -68;
+    const wristArchFactor = parseFiniteNumber(wristRec.archFactor);
+
     return [
       applyManualAdjustment(
         {
           id: "preset-bracelet",
           jewelryType: "bracelet",
           materialType: config.materialType,
-          x: wrist.x + config.offsetXNorm,
-          y: wrist.y + config.offsetYNorm,
-          widthNorm: Number(wrist.width ?? 0.194) * config.defaultScale,
-          rotationRad: degToRad(
-            (wrist.angleDeg ?? -68) + config.rotationOffsetDeg
-          ),
+          x: wristPoint.x + safeOffsetX,
+          y: wristPoint.y + safeOffsetY,
+          widthNorm: wristWidth * safeScale,
+          rotationRad: degToRad(wristAngleDeg + safeRotDeg),
           opacity: 1,
           assetUrl: config.primaryAssetUrl,
           anchorX: config.anchorX,
           anchorY: config.anchorY,
           wrapShading: config.wrapShading ?? true,
-          archFactor: wrist.archFactor ?? config.archFactor ?? 0.115,
+          archFactor: wristArchFactor ?? config.archFactor ?? 0.115,
           wrapStrength: config.wrapStrength ?? 0.88,
           centerRigidSpan: config.centerRigidSpan ?? 0,
           raisedSetting: config.raisedSetting ?? false,

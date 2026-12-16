@@ -1,20 +1,29 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  normalizeShippingZoneCode,
+} from "@/features/account/types";
+import {
   extractCatalogFacets,
   filterAndSortCatalogProducts,
 } from "@/features/catalog/filter";
-import { SAMPLE_PRODUCTS } from "@/features/catalog/sample-catalog";
+import {
+  SAMPLE_PRODUCTS,
+  SAMPLE_VTO_PRESET_MODELS,
+} from "@/features/catalog/sample-catalog";
 import {
   checkoutRequestSchema,
   phAddressSchema,
+  savedAddressSchema,
 } from "@/features/catalog/schemas";
 import { getEligiblePayMongoChannels } from "@/features/checkout/pricing";
 import { sanitizeStoredCart } from "@/lib/cart-storage";
 import { extractClientIp } from "@/lib/security/rate-limit";
 import { sanitizeRedirectPath } from "@/lib/security/redirect";
 import { OneEuroFilter, TransformSmoother } from "@/lib/vto/positioning/smoothing";
+import { solvePresetModelPlacements } from "@/lib/vto/positioning/solvers";
 import { analyzeSceneLightingFromPixels } from "@/lib/vto/renderer/lighting";
+import { DEFAULT_VTO_ADJUSTMENT, type VtoAssetConfig } from "@/lib/vto/types";
 
 describe("Security & Redirect Hardening", () => {
   it("blocks protocol-relative, backslash, and control-character open redirects", () => {
@@ -197,5 +206,119 @@ describe("VTO Filter NaN Safety & Unbiased Lighting Vector", () => {
     const expectedMag = Math.hypot(-0.22, -0.58);
     assert.ok(Math.abs(est.keyLightX - -0.22 / expectedMag) < 0.02);
     assert.ok(Math.abs(est.keyLightY - -0.58 / expectedMag) < 0.02);
+  });
+
+  it("handles malformed/NaN preset anchor JSON safely without producing NaN transforms", () => {
+    const baseConfig: VtoAssetConfig = {
+      productId: "p-test",
+      jewelryType: "earring",
+      primaryAssetUrl: "/images/vto-earring-drop.png",
+      anchorX: 0.5,
+      anchorY: 0.12,
+      physicalWidthMm: 8.5,
+      defaultScale: 1,
+      offsetXNorm: 0,
+      offsetYNorm: 0,
+      rotationOffsetDeg: 0,
+      bilateralMode: "pair_mirrored",
+    };
+
+    // Malformed strings / NaN values return empty placements instead of NaN coordinates
+    assert.deepEqual(
+      solvePresetModelPlacements(
+        {
+          leftEar: { x: "bad", y: Number.NaN },
+          rightEar: { x: null, y: undefined },
+          faceWidth: "not-a-number",
+        },
+        baseConfig,
+        DEFAULT_VTO_ADJUSTMENT
+      ),
+      []
+    );
+
+    assert.deepEqual(
+      solvePresetModelPlacements(
+        { neckCenter: { x: Number.NaN, y: 0.5 }, neckWidth: "bad" },
+        { ...baseConfig, jewelryType: "necklace" },
+        DEFAULT_VTO_ADJUSTMENT
+      ),
+      []
+    );
+
+    assert.deepEqual(
+      solvePresetModelPlacements(
+        { ring: { x: 0.4, y: Number.POSITIVE_INFINITY, width: "bad" } },
+        { ...baseConfig, jewelryType: "ring" },
+        DEFAULT_VTO_ADJUSTMENT
+      ),
+      []
+    );
+
+    assert.deepEqual(
+      solvePresetModelPlacements(
+        { wrist: { x: null, y: 0.4 } },
+        { ...baseConfig, jewelryType: "bracelet" },
+        DEFAULT_VTO_ADJUSTMENT
+      ),
+      []
+    );
+
+    // Every calibrated sample preset model produces strictly finite transforms
+    for (const model of SAMPLE_VTO_PRESET_MODELS) {
+      const transforms = solvePresetModelPlacements(
+        model.anchors,
+        { ...baseConfig, jewelryType: model.jewelryType },
+        DEFAULT_VTO_ADJUSTMENT
+      );
+      assert.ok(transforms.length >= 1, `Expected transform for ${model.id}`);
+      for (const t of transforms) {
+        assert.ok(Number.isFinite(t.x));
+        assert.ok(Number.isFinite(t.y));
+        assert.ok(Number.isFinite(t.widthNorm) && t.widthNorm > 0);
+        assert.ok(Number.isFinite(t.rotationRad));
+      }
+    }
+  });
+});
+
+describe("Saved Philippine Addresses & Shipping Zone Normalization", () => {
+  it("validates saved PH addresses, normalizes mobile numbers, and rejects invalid postal/region", () => {
+    const valid = savedAddressSchema.safeParse({
+      label: "Office",
+      recipientName: "Kamil Reyes",
+      phone: "0936-920-9862",
+      streetLine1: "Purok 4, Barangay San Roque",
+      streetLine2: "",
+      barangay: "San Roque",
+      cityMunicipality: "Mercedes",
+      province: "Camarines Norte",
+      region: "LUZON",
+      postalCode: "4601",
+      isDefault: true,
+    });
+    assert.equal(valid.success, true);
+    if (valid.success) {
+      assert.equal(valid.data.phone, "09369209862");
+      assert.equal(valid.data.region, "LUZON");
+      assert.equal(valid.data.isDefault, true);
+    }
+
+    const badPostal = savedAddressSchema.safeParse({
+      label: "Home",
+      recipientName: "Sarah Reyes",
+      phone: "+639369209862",
+      streetLine1: "Purok 4, Barangay San Roque",
+      barangay: "San Roque",
+      cityMunicipality: "Mercedes",
+      province: "Camarines Norte",
+      region: "LUZON",
+      postalCode: "460",
+    });
+    assert.equal(badPostal.success, false);
+
+    assert.equal(normalizeShippingZoneCode("NCR"), "METRO_MANILA");
+    assert.equal(normalizeShippingZoneCode("visayas"), "VISAYAS");
+    assert.equal(normalizeShippingZoneCode("unknown", "LUZON"), "LUZON");
   });
 });

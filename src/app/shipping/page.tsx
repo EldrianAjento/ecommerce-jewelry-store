@@ -29,43 +29,60 @@ export default async function ShippingPage() {
           </p>
         </div>
 
-        <div className="overflow-x-auto rounded-md border border-sand bg-alabaster">
-          <table className="w-full min-w-[540px] text-left text-sm sm:text-base">
-            <thead className="border-b border-sand bg-champagne/60 text-xs tracking-[0.14em] text-obsidian uppercase">
-              <tr>
-                <th className="px-4 py-3.5 sm:px-6 sm:py-4">Region / Zone</th>
-                <th className="px-4 py-3.5 sm:px-6 sm:py-4">Standard Rate</th>
-                <th className="px-4 py-3.5 sm:px-6 sm:py-4">Complimentary Over</th>
-                <th className="px-4 py-3.5 sm:px-6 sm:py-4">Estimated Delivery</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-sand/70">
-              {zones.map((zone) => (
-                <tr key={zone.code}>
-                  <td className="px-4 py-3.5 font-medium text-obsidian sm:px-6 sm:py-4">
-                    {zone.name}
-                  </td>
-                  <td className="price-php px-4 py-3.5 text-obsidian sm:px-6 sm:py-4">
-                    {formatPhpFromCentavos(zone.flatRateCentavos)}
-                  </td>
-                  <td className="price-php px-4 py-3.5 text-emerald sm:px-6 sm:py-4">
-                    {zone.freeShippingThresholdCentavos
-                      ? formatPhpFromCentavos(
-                          zone.freeShippingThresholdCentavos,
-                          {
-                            trimZeroCentavos: true,
-                          }
-                        )
-                      : "—"}
-                  </td>
-                  <td className="px-4 py-3.5 text-taupe sm:px-6 sm:py-4">
-                    {zone.estimatedDaysMin}–{zone.estimatedDaysMax} business days
-                  </td>
+        {zones.length === 0 ? (
+          <div className="rounded-md border border-sand bg-alabaster p-8 text-center text-sm text-taupe sm:p-10 sm:text-base">
+            <p className="font-serif text-lg text-obsidian">
+              Insured courier schedule is temporarily updating
+            </p>
+            <p className="mt-1.5">
+              Please contact our concierge desk for current Philippine insured
+              shipping rates and estimated delivery windows.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-md border border-sand bg-alabaster">
+            <table className="w-full min-w-[540px] text-left text-sm sm:text-base">
+              <thead className="border-b border-sand bg-champagne/60 text-xs tracking-[0.14em] text-obsidian uppercase">
+                <tr>
+                  <th className="px-4 py-3.5 sm:px-6 sm:py-4">Region / Zone</th>
+                  <th className="px-4 py-3.5 sm:px-6 sm:py-4">Standard Rate</th>
+                  <th className="px-4 py-3.5 sm:px-6 sm:py-4">
+                    Complimentary Over
+                  </th>
+                  <th className="px-4 py-3.5 sm:px-6 sm:py-4">
+                    Estimated Delivery
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-sand/70">
+                {zones.map((zone) => (
+                  <tr key={zone.code}>
+                    <td className="px-4 py-3.5 font-medium text-obsidian sm:px-6 sm:py-4">
+                      {zone.name}
+                    </td>
+                    <td className="price-php px-4 py-3.5 text-obsidian sm:px-6 sm:py-4">
+                      {formatPhpFromCentavos(zone.flatRateCentavos)}
+                    </td>
+                    <td className="price-php px-4 py-3.5 text-emerald sm:px-6 sm:py-4">
+                      {zone.freeShippingThresholdCentavos
+                        ? formatPhpFromCentavos(
+                            zone.freeShippingThresholdCentavos,
+                            {
+                              trimZeroCentavos: true,
+                            }
+                          )
+                        : "—"}
+                    </td>
+                    <td className="px-4 py-3.5 text-taupe sm:px-6 sm:py-4">
+                      {zone.estimatedDaysMin}–{zone.estimatedDaysMax} business
+                      days
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Container>
     </div>
   );

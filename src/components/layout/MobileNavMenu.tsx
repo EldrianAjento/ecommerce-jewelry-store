@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Gem,
   Heart,
@@ -12,6 +13,7 @@ import {
   Sparkles,
   User,
 } from "lucide-react";
+import { isNavHrefActive } from "@/components/layout/DesktopNavLinks";
 import { useStore } from "@/components/providers/StoreProvider";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -35,14 +37,26 @@ interface MobileNavMenuProps {
   isAdmin: boolean;
 }
 
+const UTILITY_ITEM_CLASS =
+  "flex min-h-[44px] w-full items-center rounded-md px-3.5 py-2.5 text-left text-sm font-medium text-obsidian transition-colors hover:bg-champagne focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold";
+
 export function MobileNavMenu({
   items,
   isAuthenticated,
   isAdmin,
 }: MobileNavMenuProps) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname() ?? "/";
   const { totalItems, wishlistIds, setCartDrawerOpen, setSearchOpen } =
     useStore();
+
+  function openDeferredModal(opener: () => void) {
+    setOpen(false);
+    // Defer opening the next Radix Dialog/Sheet until this Sheet releases focus trap cleanly
+    requestAnimationFrame(() => {
+      requestAnimationFrame(opener);
+    });
+  }
 
   return (
     <div className="xl:hidden">
@@ -78,25 +92,39 @@ export function MobileNavMenu({
           <div className="flex-1 overflow-y-auto px-4 py-4">
             <nav aria-label="Mobile navigation">
               <ul className="space-y-1">
-                {items.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={() => setOpen(false)}
-                      className="flex min-h-[44px] items-center justify-between rounded-md px-3.5 py-2.5 text-base font-medium text-obsidian transition-colors hover:bg-champagne focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        {item.href === "/try-on" ? (
-                          <Sparkles
-                            className="size-4 text-gold-deep"
+                {items.map((item) => {
+                  const isActive = isNavHrefActive(pathname, item.href);
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        aria-current={isActive ? "page" : undefined}
+                        onClick={() => setOpen(false)}
+                        className={`flex min-h-[44px] items-center justify-between rounded-md px-3.5 py-2.5 text-base font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+                          isActive
+                            ? "bg-champagne/80 text-obsidian"
+                            : "text-obsidian hover:bg-champagne"
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          {item.href === "/try-on" ? (
+                            <Sparkles
+                              className="size-4 text-gold-deep"
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          {item.label}
+                        </span>
+                        {isActive ? (
+                          <span
                             aria-hidden="true"
+                            className="size-1.5 rounded-full bg-gold-deep"
                           />
                         ) : null}
-                        {item.label}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </nav>
 
@@ -109,11 +137,8 @@ export function MobileNavMenu({
 
               <button
                 type="button"
-                onClick={() => {
-                  setOpen(false);
-                  setSearchOpen(true);
-                }}
-                className="flex min-h-[44px] w-full items-center gap-3 rounded-md px-3.5 py-2.5 text-left text-sm font-medium text-obsidian transition-colors hover:bg-champagne"
+                onClick={() => openDeferredModal(() => setSearchOpen(true))}
+                className={`${UTILITY_ITEM_CLASS} gap-3`}
               >
                 <Search className="size-4 text-gold-deep" aria-hidden="true" />
                 Search Catalog
@@ -122,7 +147,7 @@ export function MobileNavMenu({
               <Link
                 href="/wishlist"
                 onClick={() => setOpen(false)}
-                className="flex min-h-[44px] items-center justify-between rounded-md px-3.5 py-2.5 text-sm font-medium text-obsidian transition-colors hover:bg-champagne"
+                className={`${UTILITY_ITEM_CLASS} justify-between`}
               >
                 <span className="inline-flex items-center gap-3">
                   <Heart className="size-4 text-gold-deep" aria-hidden="true" />
@@ -137,11 +162,8 @@ export function MobileNavMenu({
 
               <button
                 type="button"
-                onClick={() => {
-                  setOpen(false);
-                  setCartDrawerOpen(true);
-                }}
-                className="flex min-h-[44px] w-full items-center justify-between rounded-md px-3.5 py-2.5 text-left text-sm font-medium text-obsidian transition-colors hover:bg-champagne"
+                onClick={() => openDeferredModal(() => setCartDrawerOpen(true))}
+                className={`${UTILITY_ITEM_CLASS} justify-between`}
               >
                 <span className="inline-flex items-center gap-3">
                   <ShoppingBag
@@ -158,7 +180,7 @@ export function MobileNavMenu({
               <Link
                 href={isAuthenticated ? "/account" : "/login"}
                 onClick={() => setOpen(false)}
-                className="flex min-h-[44px] items-center gap-3 rounded-md px-3.5 py-2.5 text-sm font-medium text-obsidian transition-colors hover:bg-champagne"
+                className={`${UTILITY_ITEM_CLASS} gap-3`}
               >
                 <User className="size-4 text-gold-deep" aria-hidden="true" />
                 {isAuthenticated ? "My Account & Orders" : "Sign In / Register"}
@@ -168,7 +190,7 @@ export function MobileNavMenu({
                 <Link
                   href="/admin"
                   onClick={() => setOpen(false)}
-                  className="flex min-h-[44px] items-center gap-3 rounded-md px-3.5 py-2.5 text-sm font-medium text-gold-deep transition-colors hover:bg-champagne"
+                  className={`${UTILITY_ITEM_CLASS} gap-3 text-gold-deep`}
                 >
                   <Shield className="size-4" aria-hidden="true" />
                   Admin Dashboard
