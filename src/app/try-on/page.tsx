@@ -23,17 +23,17 @@ export default async function TryOnPage({ searchParams }: TryOnPageProps) {
   ]);
 
   return (
-    <div className="bg-ivory py-10 sm:py-14">
+    <div className="bg-ivory py-6 sm:py-10 lg:py-12">
       <Container>
-        <div className="mb-8 max-w-3xl">
-          <p className="text-[16px] font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-[17px]">
+        <div className="mb-5 max-w-3xl sm:mb-7">
+          <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
             Browser-Native Fitting Experience
           </p>
-          <h1 className="mt-1.5 font-display text-[50px] leading-[1.1] font-medium text-obsidian sm:text-[60px]">
+          <h1 className="mt-1 font-display text-fluid-h1 font-medium text-obsidian">
             Virtual Try-On Studio
           </h1>
-          <p className="mt-3 text-[19px] leading-relaxed text-taupe sm:text-[20px]">
-            Preview earrings, necklaces, rings, and bracelets across curated
+          <p className="mt-2 text-sm leading-relaxed text-taupe sm:text-base">
+            Preview earrings, necklaces, rings, and bracelets across calibrated
             studio models, your own browser-local photo, or live camera tracking
             with full manual fit adjustments.
           </p>

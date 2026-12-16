@@ -37,11 +37,11 @@ export function CartDrawer() {
         side="right"
         className="flex w-full flex-col border-l border-sand bg-ivory p-0 sm:max-w-lg"
       >
-        <SheetHeader className="border-b border-sand px-6 py-5 text-left">
-          <SheetTitle className="font-serif text-[36px] font-medium text-obsidian">
+        <SheetHeader className="border-b border-sand px-5 py-4 text-left sm:px-6 sm:py-5">
+          <SheetTitle className="font-serif text-2xl font-medium text-obsidian sm:text-3xl">
             Shopping Bag ({totalItems})
           </SheetTitle>
-          <SheetDescription className="text-[17px] text-taupe">
+          <SheetDescription className="text-xs text-taupe sm:text-sm">
             Complimentary insured delivery on Metro Manila orders ₱15,000+
           </SheetDescription>
         </SheetHeader>
@@ -58,7 +58,7 @@ export function CartDrawer() {
               Explore handcrafted 18K gold, diamond, and Philippine South Sea
               pearl creations.
             </p>
-            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+            <div className="mt-6 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
               <Button
                 asChild
                 onClick={() => setCartDrawerOpen(false)}
@@ -78,35 +78,35 @@ export function CartDrawer() {
           </div>
         ) : (
           <>
-            <div className="flex-1 overflow-y-auto px-6 py-4">
+            <div className="flex-1 overflow-y-auto px-5 py-3 sm:px-6 sm:py-4">
               <ul className="divide-y divide-sand/80">
                 {items.map((item) => (
-                  <li key={item.variantId} className="flex gap-4 py-4">
+                  <li key={item.variantId} className="flex gap-3.5 py-4">
                     <Link
                       href={`/products/${item.productSlug}`}
                       onClick={() => setCartDrawerOpen(false)}
-                      className="relative size-22 shrink-0 overflow-hidden rounded-sm border border-sand bg-champagne/40"
+                      className="relative size-20 shrink-0 overflow-hidden rounded-sm border border-sand bg-champagne/40"
                     >
                       <Image
                         src={item.imageUrl}
                         alt={item.productName}
                         fill
-                        sizes="88px"
+                        sizes="80px"
                         className="object-cover"
                       />
                     </Link>
 
-                    <div className="flex flex-1 flex-col">
+                    <div className="flex min-w-0 flex-1 flex-col">
                       <div className="flex items-start justify-between gap-2">
-                        <div>
+                        <div className="min-w-0">
                           <Link
                             href={`/products/${item.productSlug}`}
                             onClick={() => setCartDrawerOpen(false)}
-                            className="font-serif text-[22px] font-medium leading-snug text-obsidian hover:text-gold-deep"
+                            className="line-clamp-2 font-serif text-base font-medium leading-snug text-obsidian hover:text-gold-deep sm:text-lg"
                           >
                             {item.productName}
                           </Link>
-                          <p className="mt-1 text-[17px] text-taupe">
+                          <p className="mt-0.5 truncate text-xs text-taupe sm:text-sm">
                             {item.variantTitle}
                           </p>
                         </div>
@@ -114,13 +114,13 @@ export function CartDrawer() {
                           type="button"
                           onClick={() => removeFromCart(item.variantId)}
                           aria-label={`Remove ${item.productName}`}
-                          className="rounded-sm p-1.5 text-taupe transition-colors hover:bg-champagne hover:text-burgundy"
+                          className="shrink-0 rounded-sm p-1.5 text-taupe transition-colors hover:bg-champagne hover:text-burgundy"
                         >
                           <Trash2 className="size-4" aria-hidden="true" />
                         </button>
                       </div>
 
-                      <div className="mt-auto flex items-center justify-between pt-3">
+                      <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                         <div className="inline-flex items-center rounded-sm border border-sand bg-alabaster">
                           <button
                             type="button"
@@ -132,7 +132,7 @@ export function CartDrawer() {
                           >
                             <Minus className="size-3.5" aria-hidden="true" />
                           </button>
-                          <span className="price-php w-9 text-center text-[17px] font-medium text-obsidian">
+                          <span className="price-php w-8 text-center text-sm font-medium text-obsidian">
                             {item.quantity}
                           </span>
                           <button
@@ -148,7 +148,7 @@ export function CartDrawer() {
                           </button>
                         </div>
 
-                        <p className="price-php text-[19px] font-semibold text-obsidian">
+                        <p className="price-php text-sm font-semibold text-obsidian sm:text-base">
                           {formatPhpFromCentavos(
                             item.unitPriceCentavos * item.quantity
                           )}
@@ -160,7 +160,7 @@ export function CartDrawer() {
               </ul>
             </div>
 
-            <SheetFooter className="flex-col gap-3 border-t border-sand bg-alabaster px-6 py-5 sm:flex-col">
+            <SheetFooter className="flex-col gap-3 border-t border-sand bg-alabaster px-5 py-4 sm:flex-col sm:px-6 sm:py-5">
               <div className="w-full space-y-1.5 text-sm">
                 <div className="flex justify-between text-taupe">
                   <span>Subtotal</span>
@@ -194,14 +194,14 @@ export function CartDrawer() {
                   asChild
                   variant="outline"
                   onClick={() => setCartDrawerOpen(false)}
-                  className="border-sand bg-ivory text-obsidian hover:bg-champagne"
+                  className="h-11 border-sand bg-ivory text-sm text-obsidian hover:bg-champagne"
                 >
                   <Link href="/cart">View Bag</Link>
                 </Button>
                 <Button
                   asChild
                   onClick={() => setCartDrawerOpen(false)}
-                  className="bg-obsidian text-ivory hover:bg-obsidian/90"
+                  className="h-11 bg-obsidian text-sm text-ivory hover:bg-obsidian/90"
                 >
                   <Link href="/checkout">
                     Checkout

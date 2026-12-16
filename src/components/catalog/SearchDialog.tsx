@@ -34,20 +34,20 @@ export function SearchDialog({ products }: SearchDialogProps) {
 
   return (
     <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
-      <DialogContent className="border-sand bg-ivory p-0 sm:max-w-2xl">
-        <DialogHeader className="border-b border-sand px-6 py-5 text-left">
-          <DialogTitle className="font-serif text-[36px] font-medium text-obsidian">
+      <DialogContent className="w-[calc(100vw-1.5rem)] border-sand bg-ivory p-0 sm:max-w-2xl">
+        <DialogHeader className="border-b border-sand px-4 py-4 text-left sm:px-6 sm:py-5">
+          <DialogTitle className="font-serif text-2xl font-medium text-obsidian sm:text-3xl">
             Search the Atelier
           </DialogTitle>
-          <DialogDescription className="text-[17px] text-taupe">
+          <DialogDescription className="text-xs text-taupe sm:text-sm">
             Search by piece name, gemstone, 18K gold, platinum, or category.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="px-6 pt-5">
+        <div className="px-4 pt-4 sm:px-6 sm:pt-5">
           <div className="relative">
             <Search
-              className="pointer-events-none absolute top-1/2 left-4 size-4.5 -translate-y-1/2 text-taupe"
+              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-taupe"
               aria-hidden="true"
             />
             <Input
@@ -55,21 +55,21 @@ export function SearchDialog({ products }: SearchDialogProps) {
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search solitaire rings, South Sea pearls, earrings, watches..."
-              className="h-12 border-sand bg-alabaster pl-11 text-[19px] text-obsidian focus-visible:ring-gold"
+              placeholder="Search solitaire rings, South Sea pearls, earrings..."
+              className="h-11 border-sand bg-alabaster pl-10 text-sm text-obsidian sm:h-12 sm:text-base focus-visible:ring-gold"
             />
           </div>
         </div>
 
-        <div className="max-h-96 overflow-y-auto px-6 py-4">
-          <p className="mb-3 text-[16px] font-medium tracking-[0.16em] text-taupe uppercase">
+        <div className="max-h-[55vh] overflow-y-auto px-4 py-3.5 sm:max-h-96 sm:px-6 sm:py-4">
+          <p className="mb-2.5 text-xs font-medium tracking-[0.15em] text-taupe uppercase">
             {query.trim()
               ? `Matching Pieces (${results.length})`
               : "Popular Searches & Best Sellers"}
           </p>
 
           {results.length === 0 ? (
-            <div className="rounded-md border border-sand bg-champagne/40 p-6 text-center">
+            <div className="rounded-md border border-sand bg-champagne/40 p-5 text-center sm:p-6">
               <p className="font-serif text-lg text-obsidian">
                 No pieces matched “{query}”
               </p>
@@ -78,7 +78,7 @@ export function SearchDialog({ products }: SearchDialogProps) {
               </p>
             </div>
           ) : (
-            <ul className="space-y-2">
+            <ul className="space-y-1.5 sm:space-y-2">
               {results.map((product) => {
                 const img =
                   product.images.find((i) => i.isPrimary)?.url ??
@@ -89,33 +89,33 @@ export function SearchDialog({ products }: SearchDialogProps) {
                     <Link
                       href={`/products/${product.slug}`}
                       onClick={() => setSearchOpen(false)}
-                      className="flex items-center gap-3.5 rounded-md border border-transparent p-2 transition-colors hover:border-sand hover:bg-alabaster"
+                      className="flex items-center gap-3 rounded-md border border-transparent p-2 transition-colors hover:border-sand hover:bg-alabaster"
                     >
-                      <div className="relative size-16 shrink-0 overflow-hidden rounded-sm border border-sand bg-champagne/40">
+                      <div className="relative size-12 shrink-0 overflow-hidden rounded-sm border border-sand bg-champagne/40 sm:size-14">
                         <Image
                           src={img}
                           alt={product.name}
                           fill
-                          sizes="64px"
+                          sizes="56px"
                           className="object-cover"
                         />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-serif text-[22px] font-medium text-obsidian">
+                        <p className="truncate font-serif text-base font-medium text-obsidian sm:text-lg">
                           {product.name}
                         </p>
-                        <p className="truncate text-[17px] text-taupe">
+                        <p className="truncate text-xs text-taupe sm:text-sm">
                           {product.categoryName} · {product.materialSummary}
                         </p>
                       </div>
-                      <div className="text-right">
-                        <p className="price-php text-[19px] font-semibold text-obsidian">
+                      <div className="shrink-0 text-right">
+                        <p className="price-php text-sm font-semibold text-obsidian sm:text-base">
                           {formatPhpFromCentavos(product.basePriceCentavos, {
                             trimZeroCentavos: true,
                           })}
                         </p>
                         {product.isVtoEnabled ? (
-                          <span className="inline-flex items-center gap-1 text-[14px] text-gold-deep">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-gold-deep">
                             <Sparkles className="size-2.5" aria-hidden="true" />
                             VTO
                           </span>
@@ -129,7 +129,7 @@ export function SearchDialog({ products }: SearchDialogProps) {
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-sand bg-champagne/40 px-5 py-3 text-xs text-taupe">
+        <div className="flex items-center justify-between border-t border-sand bg-champagne/40 px-4 py-3 text-xs text-taupe sm:px-6">
           <span>Press Esc to close</span>
           <Link
             href={

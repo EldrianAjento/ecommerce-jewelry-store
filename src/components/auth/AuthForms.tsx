@@ -72,13 +72,13 @@ export function LoginForm({ nextPath = "/account" }: { nextPath?: string }) {
       <Button
         type="submit"
         disabled={pending}
-        className="h-12 w-full bg-obsidian text-[17.5px] font-medium tracking-[0.16em] text-ivory uppercase hover:bg-obsidian/90"
+        className="h-11 w-full bg-obsidian text-xs font-medium tracking-[0.15em] text-ivory uppercase hover:bg-obsidian/90 sm:h-12 sm:text-sm"
       >
         <Lock className="mr-2 size-4" aria-hidden="true" />
         {pending ? "Signing In..." : "Sign In"}
       </Button>
 
-      <p className="text-center text-[17.5px] text-taupe">
+      <p className="text-center text-sm text-taupe">
         New to Aurelia Atelier?{" "}
         <Link href="/register" className="font-medium text-obsidian underline">
           Create an account
@@ -156,12 +156,12 @@ export function RegisterForm() {
       <Button
         type="submit"
         disabled={pending}
-        className="h-12 w-full bg-obsidian text-[17.5px] font-medium tracking-[0.16em] text-ivory uppercase hover:bg-obsidian/90"
+        className="h-11 w-full bg-obsidian text-xs font-medium tracking-[0.15em] text-ivory uppercase hover:bg-obsidian/90 sm:h-12 sm:text-sm"
       >
         {pending ? "Creating Account..." : "Create Account"}
       </Button>
 
-      <p className="text-center text-[17.5px] text-taupe">
+      <p className="text-center text-sm text-taupe">
         Already have an account?{" "}
         <Link href="/login" className="font-medium text-obsidian underline">
           Sign in
@@ -209,7 +209,7 @@ export function ForgotPasswordForm() {
       <Button
         type="submit"
         disabled={pending}
-        className="h-12 w-full bg-obsidian text-[17.5px] font-medium tracking-[0.16em] text-ivory uppercase hover:bg-obsidian/90"
+        className="h-11 w-full bg-obsidian text-xs font-medium tracking-[0.15em] text-ivory uppercase hover:bg-obsidian/90 sm:h-12 sm:text-sm"
       >
         {pending ? "Sending Reset Link..." : "Send Single-Use Reset Link"}
       </Button>

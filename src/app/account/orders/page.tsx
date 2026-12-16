@@ -17,48 +17,48 @@ export default async function AccountOrdersPage() {
   const list = (orders as unknown as Array<Record<string, unknown>>) ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
-        <h1 className="font-display text-[46px] leading-[1.12] font-medium text-obsidian sm:text-[52px]">
+        <h1 className="font-display text-fluid-h1 font-medium text-obsidian">
           Order History
         </h1>
-        <p className="mt-2 text-[19px] text-taupe">
+        <p className="mt-1.5 text-sm text-taupe sm:text-base">
           Verified order history protected by Supabase Row Level Security.
         </p>
       </div>
 
       {list.length === 0 ? (
-        <div className="rounded-md border border-sand bg-alabaster p-12 text-center text-[19px] text-taupe">
+        <div className="rounded-md border border-sand bg-alabaster p-8 text-center text-sm text-taupe sm:p-12 sm:text-base">
           You have not placed any orders yet.
         </div>
       ) : (
         <div className="overflow-x-auto rounded-md border border-sand bg-alabaster">
-          <table className="w-full min-w-[640px] text-left text-[18.5px]">
-            <thead className="border-b border-sand bg-champagne/60 text-[16px] tracking-[0.14em] text-obsidian uppercase">
+          <table className="w-full min-w-[580px] text-left text-sm sm:text-base">
+            <thead className="border-b border-sand bg-champagne/60 text-xs tracking-[0.14em] text-obsidian uppercase">
               <tr>
-                <th className="px-5 py-4">Order</th>
-                <th className="px-5 py-4">Status</th>
-                <th className="px-5 py-4">Payment</th>
-                <th className="px-5 py-4">Total (PHP)</th>
-                <th className="px-5 py-4">Tracking</th>
+                <th className="px-4 py-3.5 sm:px-5 sm:py-4">Order</th>
+                <th className="px-4 py-3.5 sm:px-5 sm:py-4">Status</th>
+                <th className="px-4 py-3.5 sm:px-5 sm:py-4">Payment</th>
+                <th className="px-4 py-3.5 sm:px-5 sm:py-4">Total (PHP)</th>
+                <th className="px-4 py-3.5 sm:px-5 sm:py-4">Tracking</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-sand/70">
               {list.map((order) => (
                 <tr key={String(order.id)}>
-                  <td className="px-5 py-4 font-mono text-[17.5px] font-semibold text-obsidian">
+                  <td className="px-4 py-3.5 font-mono text-xs font-semibold text-obsidian sm:px-5 sm:py-4 sm:text-sm">
                     {String(order.order_number)}
                   </td>
-                  <td className="px-5 py-4 text-[17px] font-medium text-obsidian uppercase">
+                  <td className="px-4 py-3.5 text-xs font-medium text-obsidian uppercase sm:px-5 sm:py-4 sm:text-sm">
                     {String(order.status).replace("_", " ")}
                   </td>
-                  <td className="px-5 py-4 text-[17px] text-taupe uppercase">
+                  <td className="px-4 py-3.5 text-xs text-taupe uppercase sm:px-5 sm:py-4 sm:text-sm">
                     {String(order.payment_status)}
                   </td>
-                  <td className="price-php px-5 py-4 font-semibold text-obsidian">
+                  <td className="price-php px-4 py-3.5 font-semibold text-obsidian sm:px-5 sm:py-4">
                     {formatPhpFromCentavos(Number(order.total_centavos))}
                   </td>
-                  <td className="px-5 py-4 text-[17.5px] text-taupe">
+                  <td className="px-4 py-3.5 text-xs text-taupe sm:px-5 sm:py-4 sm:text-sm">
                     {order.tracking_number
                       ? `${String(order.courier_name ?? "Courier")}: ${String(order.tracking_number)}`
                       : "Pending dispatch"}

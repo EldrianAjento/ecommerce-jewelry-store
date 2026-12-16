@@ -102,7 +102,7 @@ export function ContactForm() {
 
       <Button
         type="submit"
-        className="h-12 w-full bg-obsidian px-7 text-[17.5px] font-medium tracking-[0.16em] text-ivory uppercase hover:bg-obsidian/90 sm:w-auto"
+        className="h-11 w-full bg-obsidian px-7 text-xs font-medium tracking-[0.15em] text-ivory uppercase hover:bg-obsidian/90 sm:h-12 sm:w-auto sm:text-sm"
       >
         <Send className="mr-2 size-4" aria-hidden="true" />
         Send Concierge Inquiry

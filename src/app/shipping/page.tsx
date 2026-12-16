@@ -4,7 +4,8 @@ import { formatPhpFromCentavos } from "@/lib/money";
 
 export const metadata = {
   title: "Shipping Information",
-  description: "Insured nationwide Philippine jewelry shipping rates and delivery timelines.",
+  description:
+    "Insured nationwide Philippine jewelry shipping rates and delivery timelines.",
 };
 
 export default async function ShippingPage() {
@@ -12,48 +13,52 @@ export default async function ShippingPage() {
 
   return (
     <div className="atelier-section bg-ivory">
-      <Container className="space-y-10">
+      <Container className="space-y-8 sm:space-y-10">
         <div className="max-w-3xl">
-          <p className="text-[16px] font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-[17px]">
+          <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
             Insured Nationwide Delivery
           </p>
-          <h1 className="mt-2 font-display text-[50px] leading-[1.1] font-medium text-obsidian sm:text-[60px]">
+          <h1 className="mt-1.5 font-display text-fluid-h1 font-medium text-obsidian">
             Shipping Information (Philippines)
           </h1>
-          <p className="mt-3 text-[19px] leading-relaxed text-taupe sm:text-[20px]">
+          <p className="mt-2.5 text-sm leading-relaxed text-taupe sm:text-base">
             Every order ships fully insured in discreet unbranded outer
             packaging with our signature ivory suede travel case inside. A
-            recipient signature and valid government ID are required upon handoff.
+            recipient signature and valid government ID are required upon
+            handoff.
           </p>
         </div>
 
         <div className="overflow-x-auto rounded-md border border-sand bg-alabaster">
-          <table className="w-full min-w-[640px] text-left text-[19px]">
-            <thead className="border-b border-sand bg-champagne/60 text-[16px] tracking-[0.14em] text-obsidian uppercase">
+          <table className="w-full min-w-[540px] text-left text-sm sm:text-base">
+            <thead className="border-b border-sand bg-champagne/60 text-xs tracking-[0.14em] text-obsidian uppercase">
               <tr>
-                <th className="px-6 py-4">Region / Zone</th>
-                <th className="px-6 py-4">Standard Rate</th>
-                <th className="px-6 py-4">Complimentary Over</th>
-                <th className="px-6 py-4">Estimated Delivery</th>
+                <th className="px-4 py-3.5 sm:px-6 sm:py-4">Region / Zone</th>
+                <th className="px-4 py-3.5 sm:px-6 sm:py-4">Standard Rate</th>
+                <th className="px-4 py-3.5 sm:px-6 sm:py-4">Complimentary Over</th>
+                <th className="px-4 py-3.5 sm:px-6 sm:py-4">Estimated Delivery</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-sand/70">
               {zones.map((zone) => (
                 <tr key={zone.code}>
-                  <td className="px-6 py-4 font-medium text-obsidian">
+                  <td className="px-4 py-3.5 font-medium text-obsidian sm:px-6 sm:py-4">
                     {zone.name}
                   </td>
-                  <td className="price-php px-6 py-4 text-obsidian">
+                  <td className="price-php px-4 py-3.5 text-obsidian sm:px-6 sm:py-4">
                     {formatPhpFromCentavos(zone.flatRateCentavos)}
                   </td>
-                  <td className="price-php px-6 py-4 text-emerald">
+                  <td className="price-php px-4 py-3.5 text-emerald sm:px-6 sm:py-4">
                     {zone.freeShippingThresholdCentavos
-                      ? formatPhpFromCentavos(zone.freeShippingThresholdCentavos, {
-                          trimZeroCentavos: true,
-                        })
+                      ? formatPhpFromCentavos(
+                          zone.freeShippingThresholdCentavos,
+                          {
+                            trimZeroCentavos: true,
+                          }
+                        )
                       : "—"}
                   </td>
-                  <td className="px-6 py-4 text-taupe">
+                  <td className="px-4 py-3.5 text-taupe sm:px-6 sm:py-4">
                     {zone.estimatedDaysMin}–{zone.estimatedDaysMax} business days
                   </td>
                 </tr>

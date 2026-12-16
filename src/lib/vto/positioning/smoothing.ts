@@ -75,9 +75,16 @@ export class TransformSmoother {
   private readonly width = new OneEuroFilter({ minCutoff: 1.0, beta: 0.04 });
   private readonly sinRot = new OneEuroFilter({ minCutoff: 1.2, beta: 0.05 });
   private readonly cosRot = new OneEuroFilter({ minCutoff: 1.2, beta: 0.05 });
+  private readonly arch = new OneEuroFilter({ minCutoff: 0.9, beta: 0.03 });
 
   smooth(
-    pose: { x: number; y: number; widthNorm: number; rotationRad: number },
+    pose: {
+      x: number;
+      y: number;
+      widthNorm: number;
+      rotationRad: number;
+      archFactor?: number;
+    },
     timestampMs: number
   ) {
     const sx = this.x.filter(pose.x, timestampMs);
@@ -85,12 +92,17 @@ export class TransformSmoother {
     const sw = this.width.filter(pose.widthNorm, timestampMs);
     const sSin = this.sinRot.filter(Math.sin(pose.rotationRad), timestampMs);
     const sCos = this.cosRot.filter(Math.cos(pose.rotationRad), timestampMs);
+    const smoothedArch =
+      pose.archFactor !== undefined
+        ? this.arch.filter(pose.archFactor, timestampMs)
+        : undefined;
 
     return {
       x: sx,
       y: sy,
       widthNorm: sw,
       rotationRad: Math.atan2(sSin, sCos),
+      ...(smoothedArch !== undefined ? { archFactor: smoothedArch } : {}),
     };
   }
 
@@ -100,5 +112,6 @@ export class TransformSmoother {
     this.width.reset();
     this.sinRot.reset();
     this.cosRot.reset();
+    this.arch.reset();
   }
 }

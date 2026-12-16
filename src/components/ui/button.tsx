@@ -4,7 +4,7 @@ import { cn } from "cn"
 import { Slot } from "radix-ui"
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-[18px] font-medium whitespace-nowrap transition-all outline-none active:scale-[0.99] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none active:scale-[0.99] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -20,14 +20,14 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-[52px] px-6 py-3 text-[18px] has-[>svg]:px-5",
-        xs: "h-9 gap-1.5 rounded-md px-3 text-xs has-[>svg]:px-2.5 [&_svg:not([class*='size-'])]:size-3.5",
-        sm: "h-11 gap-1.5 rounded-md px-4 text-[17px] has-[>svg]:px-3.5",
-        lg: "h-14 rounded-md px-8 text-[18px] has-[>svg]:px-6",
-        icon: "size-11",
+        default: "h-11 px-5 py-2.5 text-sm sm:h-12 sm:px-6 sm:text-base has-[>svg]:px-4",
+        xs: "h-8 gap-1.5 rounded-md px-2.5 text-xs has-[>svg]:px-2 [&_svg:not([class*='size-'])]:size-3.5",
+        sm: "h-9 gap-1.5 rounded-md px-3.5 text-xs sm:h-10 sm:px-4 sm:text-sm has-[>svg]:px-3",
+        lg: "h-11 rounded-md px-6 text-sm sm:h-[52px] sm:px-8 sm:text-base has-[>svg]:px-5",
+        icon: "size-10 sm:size-11",
         "icon-xs": "size-8 rounded-md [&_svg:not([class*='size-'])]:size-4",
-        "icon-sm": "size-10",
-        "icon-lg": "size-12",
+        "icon-sm": "size-9 sm:size-10",
+        "icon-lg": "size-11 sm:size-12",
       },
     },
     defaultVariants: {

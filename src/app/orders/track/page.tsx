@@ -3,21 +3,22 @@ import { OrderTrackForm } from "@/components/orders/OrderTrackForm";
 
 export const metadata = {
   title: "Track Order",
-  description: "Check real-time fulfillment and insured courier tracking for your Aurelia Atelier order.",
+  description:
+    "Check real-time fulfillment and insured courier tracking for your Aurelia Atelier order.",
 };
 
 export default function OrderTrackPage() {
   return (
     <div className="atelier-section bg-ivory">
-      <Container className="max-w-2xl space-y-7">
+      <Container className="max-w-2xl space-y-6">
         <div>
-          <p className="text-[16px] font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-[17px]">
+          <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
             Order Concierge
           </p>
-          <h1 className="mt-2 font-display text-[50px] leading-[1.1] font-medium text-obsidian sm:text-[58px]">
+          <h1 className="mt-1.5 font-display text-fluid-h1 font-medium text-obsidian">
             Track Your Order
           </h1>
-          <p className="mt-2.5 text-[19px] leading-relaxed text-taupe">
+          <p className="mt-2 text-sm leading-relaxed text-taupe sm:text-base">
             Enter your order reference number (e.g. `AUR-20261215-...`) and the
             email address used at checkout.
           </p>

@@ -12,15 +12,15 @@ export const metadata = {
 export default function AboutPage() {
   return (
     <div className="atelier-section bg-ivory">
-      <Container className="space-y-12">
+      <Container className="space-y-8 sm:space-y-12">
         <div className="max-w-3xl">
-          <p className="text-[16px] font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-[17px]">
+          <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
             Maison Aurelia
           </p>
-          <h1 className="mt-3 font-display text-[50px] leading-[1.1] font-medium text-obsidian sm:text-[60px]">
+          <h1 className="mt-2 font-display text-fluid-h1 font-medium text-obsidian">
             Quiet Luxury Crafted in the Philippines
           </h1>
-          <p className="mt-4 text-[19px] leading-relaxed text-taupe sm:text-[20px]">
+          <p className="mt-3 text-sm leading-relaxed text-taupe sm:text-base">
             Founded in Makati City, Aurelia Atelier brings together generational
             Filipino goldsmiths, GIA-certified natural diamonds, and sustainably
             cultivated Palawan Golden South Sea pearls.
@@ -37,8 +37,8 @@ export default function AboutPage() {
           />
         </div>
 
-        <div className="grid gap-6 md:grid-cols-3">
-          <div className="rounded-md border border-sand bg-alabaster p-6">
+        <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
+          <div className="rounded-md border border-sand bg-alabaster p-5 sm:p-6">
             <Gem className="size-5 text-gold-deep" aria-hidden="true" />
             <h2 className="mt-3 font-serif text-xl font-medium text-obsidian">
               Traceable Precious Metals
@@ -48,7 +48,7 @@ export default function AboutPage() {
               purity—never thin flash plating on fine heirloom pieces.
             </p>
           </div>
-          <div className="rounded-md border border-sand bg-alabaster p-6">
+          <div className="rounded-md border border-sand bg-alabaster p-5 sm:p-6">
             <Award className="size-5 text-gold-deep" aria-hidden="true" />
             <h2 className="mt-3 font-serif text-xl font-medium text-obsidian">
               Palawan Pearl Stewardship
@@ -59,7 +59,7 @@ export default function AboutPage() {
               depth.
             </p>
           </div>
-          <div className="rounded-md border border-sand bg-alabaster p-6">
+          <div className="rounded-md border border-sand bg-alabaster p-5 sm:p-6">
             <ShieldCheck className="size-5 text-gold-deep" aria-hidden="true" />
             <h2 className="mt-3 font-serif text-xl font-medium text-obsidian">
               Lifetime Atelier Care
@@ -71,14 +71,14 @@ export default function AboutPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-3">
-          <Button asChild className="bg-obsidian text-ivory hover:bg-obsidian/90">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <Button asChild className="w-full bg-obsidian text-ivory hover:bg-obsidian/90 sm:w-auto">
             <Link href="/shop">Explore the Collection</Link>
           </Button>
           <Button
             asChild
             variant="outline"
-            className="border-gold/70 bg-alabaster text-obsidian hover:bg-champagne"
+            className="w-full border-gold/70 bg-alabaster text-obsidian hover:bg-champagne sm:w-auto"
           >
             <Link href="/try-on">Visit Virtual Try-On Studio</Link>
           </Button>

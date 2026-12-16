@@ -17,14 +17,17 @@ import type {
 } from "@mediapipe/tasks-vision";
 import {
   Camera,
+  CameraOff,
   Download,
   Image as ImageIcon,
+  Info,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
   ShoppingBag,
   Sliders,
   Sparkles,
+  Trash2,
   Upload,
   User,
 } from "lucide-react";
@@ -33,6 +36,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Slider } from "@/components/ui/slider";
 import { formatPhpFromCentavos } from "@/lib/money";
 import {
@@ -41,9 +52,9 @@ import {
   stopCameraStream,
 } from "@/lib/vto/camera";
 import {
-  createFaceLandmarker,
-  createHandLandmarker,
-  createPoseLandmarker,
+  getFaceLandmarker,
+  getHandLandmarker,
+  getPoseLandmarker,
 } from "@/lib/vto/mediapipe/loader";
 import { TransformSmoother } from "@/lib/vto/positioning/smoothing";
 import {
@@ -60,7 +71,13 @@ import {
   renderVtoFrame,
 } from "@/lib/vto/renderer/canvas2d";
 import {
+  sampleBackgroundFrameBuffer,
+  SceneLightingTracker,
+  type SampledFrameBuffer,
+} from "@/lib/vto/renderer/lighting";
+import {
   DEFAULT_VTO_ADJUSTMENT,
+  type CachedPhotoLandmarks,
   type RingFinger,
   type VtoAssetConfig,
   type VtoCategory,
@@ -81,11 +98,31 @@ interface TryOnStudioProps {
   initialProductSlug?: string;
 }
 
-const VTO_CATEGORIES: Array<{ id: VtoCategory; label: string }> = [
-  { id: "earring", label: "Earrings" },
-  { id: "necklace", label: "Necklaces" },
-  { id: "ring", label: "Rings" },
-  { id: "bracelet", label: "Bracelets" },
+const VTO_CATEGORIES: Array<{
+  id: VtoCategory;
+  label: string;
+  cameraHint: string;
+}> = [
+  {
+    id: "earring",
+    label: "Earrings",
+    cameraHint: "Face forward in even light with both ears unobstructed.",
+  },
+  {
+    id: "necklace",
+    label: "Necklaces",
+    cameraHint: "Frame your face, neck, and upper shoulders cleanly.",
+  },
+  {
+    id: "ring",
+    label: "Rings",
+    cameraHint: "Hold your hand open with the back of your fingers facing the camera.",
+  },
+  {
+    id: "bracelet",
+    label: "Bracelets",
+    cameraHint: "Show your wrist and lower forearm cleanly in bright light.",
+  },
 ];
 
 const FINGERS: Array<{ id: RingFinger; label: string }> = [
@@ -94,6 +131,9 @@ const FINGERS: Array<{ id: RingFinger; label: string }> = [
   { id: "index", label: "Index" },
   { id: "pinky", label: "Pinky" },
 ];
+
+const COAST_HOLD_MS = 320;
+const COAST_FADE_MS = 220;
 
 export function TryOnStudio({
   products,
@@ -129,23 +169,38 @@ export function TryOnStudio({
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
   const [downloadConsent, setDownloadConsent] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [hasUploadedPhoto, setHasUploadedPhoto] = useState(false);
+  const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
+  const [resizeTick, setResizeTick] = useState(0);
   const [telemetry, setTelemetry] = useState<VtoTrackingTelemetry>({
     mode: "model",
     trackingState: "preset-anchors",
     label: "Studio Model Preview · Calibrated Anatomical Anchors",
+    hint: "Model preview mode — switch to Upload Photo or Live Camera to try on yourself.",
   });
 
+  const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+
+  // Uploaded photo & cached raw MediaPipe landmarks so product/finger changes never re-upload or use stale overlays
   const uploadedPhotoRef = useRef<HTMLImageElement | null>(null);
-  const photoDetectedPlacementsRef = useRef<VtoPlacementTransform[] | null>(null);
+  const photoLandmarksRef = useRef<CachedPhotoLandmarks>({});
+  const staticFrameProbeRef = useRef<{
+    key: string;
+    buffer: SampledFrameBuffer | null;
+  }>({ key: "", buffer: null });
+  const lightingTrackerRef = useRef<SceneLightingTracker>(
+    new SceneLightingTracker()
+  );
+
+  // Live camera refs (decoupled from React render cycle to prevent 20Hz re-renders & camera restarts)
   const smootherMapRef = useRef<Map<string, TransformSmoother>>(new Map());
+  const assetImagesRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const adjustmentRef = useRef(adjustment);
-  useEffect(() => {
-    adjustmentRef.current = adjustment;
-  }, [adjustment]);
+  const lastTelemetryKeyRef = useRef("");
 
   const categoryProducts = useMemo(
     () =>
@@ -171,25 +226,97 @@ export function TryOnStudio({
   const activeModel =
     categoryModels.find((m) => m.id === selectedModelId) ?? categoryModels[0];
 
+  const activeCategoryMeta =
+    VTO_CATEGORIES.find((c) => c.id === activeCategory) ?? VTO_CATEGORIES[0];
+
   const vtoAssetConfig: VtoAssetConfig | null = useMemo(() => {
     const cfg = selectedProduct?.vtoConfig;
     if (!cfg) return null;
     return {
+      productId: selectedProduct.id,
       jewelryType: cfg.jewelryType,
       primaryAssetUrl: cfg.assetUrl,
       secondaryAssetUrl: cfg.secondaryAssetUrl ?? null,
       anchorX: cfg.anchorX,
       anchorY: cfg.anchorY,
+      referenceWidthPx: cfg.referenceWidthPx,
+      referenceHeightPx: cfg.referenceHeightPx,
       defaultScale: cfg.defaultScale,
       physicalWidthMm: cfg.physicalWidthMm,
+      physicalHeightMm: cfg.physicalHeightMm,
       rotationOffsetDeg: cfg.rotationOffsetDeg,
       offsetXNorm: cfg.offsetXNorm,
       offsetYNorm: cfg.offsetYNorm,
       bilateralMode: cfg.bilateralMode,
+      earringStyle: cfg.earringStyle,
       necklaceDropRatio: cfg.necklaceDropRatio,
       defaultFinger: cfg.defaultFinger,
+      wrapShading: cfg.wrapShading,
+      materialType: cfg.materialType,
+      archFactor: cfg.archFactor,
+      wrapStrength: cfg.wrapStrength,
+      centerRigidSpan: cfg.centerRigidSpan,
+      raisedSetting: cfg.raisedSetting,
     };
   }, [selectedProduct]);
+
+  const vtoAssetConfigRef = useRef<VtoAssetConfig | null>(vtoAssetConfig);
+
+  useEffect(() => {
+    adjustmentRef.current = adjustment;
+  }, [adjustment]);
+
+  useEffect(() => {
+    vtoAssetConfigRef.current = vtoAssetConfig;
+    smootherMapRef.current.clear();
+  }, [vtoAssetConfig]);
+
+  // Preload active jewelry PNG assets cleanly into assetImagesRef so live camera can switch items seamlessly
+  useEffect(() => {
+    if (!vtoAssetConfig) return;
+    let cancelled = false;
+
+    async function preloadAssets() {
+      if (!vtoAssetConfig) return;
+      try {
+        const primary = await loadCorsImage(vtoAssetConfig.primaryAssetUrl);
+        if (!cancelled) {
+          assetImagesRef.current.set(vtoAssetConfig.primaryAssetUrl, primary);
+        }
+        if (vtoAssetConfig.secondaryAssetUrl) {
+          const sec = await loadCorsImage(vtoAssetConfig.secondaryAssetUrl);
+          if (!cancelled) {
+            assetImagesRef.current.set(vtoAssetConfig.secondaryAssetUrl, sec);
+          }
+        }
+      } catch {
+        // Handled cleanly in render/mode error boundary
+      }
+    }
+
+    void preloadAssets();
+    return () => {
+      cancelled = true;
+    };
+  }, [vtoAssetConfig]);
+
+  // Re-render crisp high-DPI canvas on window resize / portrait <-> landscape orientation change
+  useEffect(() => {
+    const el = stageContainerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      setResizeTick((t) => t + 1);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const updateTelemetrySafe = useCallback((next: VtoTrackingTelemetry) => {
+    const key = `${next.mode}|${next.trackingState}|${next.label}|${next.hint ?? ""}`;
+    if (lastTelemetryKeyRef.current === key) return;
+    lastTelemetryKeyRef.current = key;
+    setTelemetry(next);
+  }, []);
 
   const stopLiveCamera = useCallback(() => {
     stopCameraStream(streamRef.current);
@@ -199,7 +326,7 @@ export function TryOnStudio({
     }
   }, []);
 
-  // Ensure camera shuts down on tab hide or unmount
+  // Always stop hardware camera tracks when tab hides or component unmounts
   useEffect(() => {
     const onVisibilityChange = () => {
       if (document.hidden && mode === "camera") {
@@ -214,7 +341,6 @@ export function TryOnStudio({
     };
   }, [mode, stopLiveCamera]);
 
-  // Helper to select a jewelry category & switch default piece + model
   function handleCategoryChange(cat: VtoCategory) {
     setActiveCategory(cat);
     const firstProd = vtoProducts.find(
@@ -228,10 +354,11 @@ export function TryOnStudio({
     }
     const firstModel = presetModels.find((m) => m.jewelryType === cat);
     setSelectedModelId(firstModel?.id ?? "");
-    setAdjustment(DEFAULT_VTO_ADJUSTMENT);
-    photoDetectedPlacementsRef.current = null;
-    // Choose rear camera default for hand/wrist if user switches later, selfie for face
-    setFacingMode(cat === "ring" || cat === "bracelet" ? "environment" : "user");
+    setAdjustment((prev) => ({
+      ...DEFAULT_VTO_ADJUSTMENT,
+      selectedFinger: prev.selectedFinger,
+    }));
+    smootherMapRef.current.clear();
   }
 
   function handleSelectProduct(product: CatalogProduct) {
@@ -241,16 +368,26 @@ export function TryOnStudio({
     setSelectedVariantId(defVar?.id ?? "");
     if (product.vtoConfig && product.vtoConfig.jewelryType !== activeCategory) {
       setActiveCategory(product.vtoConfig.jewelryType);
+      const firstModel = presetModels.find(
+        (m) => m.jewelryType === product.vtoConfig?.jewelryType
+      );
+      if (firstModel) setSelectedModelId(firstModel.id);
     }
     setAdjustment((prev) => ({
       ...DEFAULT_VTO_ADJUSTMENT,
       selectedFinger: prev.selectedFinger,
     }));
+    smootherMapRef.current.clear();
   }
 
-  // MODE 1: Studio Model Preview Rendering
+  // MODE 1: Studio Model Preview (strictly separate from live camera tracking)
   useEffect(() => {
-    if (mode !== "model" || !activeModel || !vtoAssetConfig || !canvasRef.current) {
+    if (
+      mode !== "model" ||
+      !activeModel ||
+      !vtoAssetConfig ||
+      !canvasRef.current
+    ) {
       return;
     }
 
@@ -263,12 +400,10 @@ export function TryOnStudio({
           loadCorsImage(activeModel.imageUrl),
           loadCorsImage(vtoAssetConfig.primaryAssetUrl),
         ]);
-        const assets = new Map<string, HTMLImageElement>([
-          [vtoAssetConfig.primaryAssetUrl, primaryAsset],
-        ]);
+        assetImagesRef.current.set(vtoAssetConfig.primaryAssetUrl, primaryAsset);
         if (vtoAssetConfig.secondaryAssetUrl) {
           const sec = await loadCorsImage(vtoAssetConfig.secondaryAssetUrl);
-          assets.set(vtoAssetConfig.secondaryAssetUrl, sec);
+          assetImagesRef.current.set(vtoAssetConfig.secondaryAssetUrl, sec);
         }
 
         if (cancelled || !canvasRef.current) return;
@@ -279,25 +414,41 @@ export function TryOnStudio({
           adjustment
         );
 
+        // Cache low-res lighting & skin-boundary probe once per preset model image
+        if (staticFrameProbeRef.current.key !== activeModel.imageUrl) {
+          staticFrameProbeRef.current = {
+            key: activeModel.imageUrl,
+            buffer: sampleBackgroundFrameBuffer(
+              bgImg,
+              bgImg.naturalWidth,
+              bgImg.naturalHeight,
+              false
+            ),
+          };
+        }
+
         renderVtoFrame({
           canvas: canvasRef.current,
           backgroundSource: bgImg,
           backgroundWidth: bgImg.naturalWidth,
           backgroundHeight: bgImg.naturalHeight,
           mirrorBackground: false,
+          fitMode: "contain",
           placements,
-          assetImages: assets,
+          assetImages: assetImagesRef.current,
           brightness: adjustment.brightness,
+          frameBuffer: staticFrameProbeRef.current.buffer,
+          autoLighting: adjustment.autoLighting ?? true,
         });
 
-        setTelemetry({
+        updateTelemetrySafe({
           mode: "model",
           trackingState: "preset-anchors",
-          label: "Studio Model Preview · Calibrated Anatomical Anchors",
-          hint: "Use fine-tuning sliders below to preview fit preferences.",
+          label: "Studio Model Preview · Calibrated Model Fit",
+          hint: "Static model preview (not live camera). Switch to Upload Photo or Live Camera to try on yourself.",
         });
       } catch {
-        // Non-fatal image load cancellation
+        // Non-fatal cancellation
       }
     }
 
@@ -305,132 +456,169 @@ export function TryOnStudio({
     return () => {
       cancelled = true;
     };
-  }, [mode, activeModel, vtoAssetConfig, adjustment]);
+  }, [
+    mode,
+    activeModel,
+    vtoAssetConfig,
+    adjustment,
+    resizeTick,
+    updateTelemetrySafe,
+  ]);
 
-  // MODE 2: Client-Side Uploaded Photo Rendering + MediaPipe IMAGE Detection
+  // MODE 2: Client-Side Uploaded Photo Mode (caches raw MediaPipe landmarks per photo!)
   const runPhotoRender = useCallback(
-    async (img: HTMLImageElement, detectFresh: boolean) => {
-      if (!vtoAssetConfig || !canvasRef.current) return;
+    async (img: HTMLImageElement, config: VtoAssetConfig) => {
+      if (!canvasRef.current) return;
 
-      const primaryAsset = await loadCorsImage(vtoAssetConfig.primaryAssetUrl);
-      const assets = new Map<string, HTMLImageElement>([
-        [vtoAssetConfig.primaryAssetUrl, primaryAsset],
-      ]);
+      const primaryAsset = await loadCorsImage(config.primaryAssetUrl);
+      assetImagesRef.current.set(config.primaryAssetUrl, primaryAsset);
+      if (config.secondaryAssetUrl) {
+        const sec = await loadCorsImage(config.secondaryAssetUrl);
+        assetImagesRef.current.set(config.secondaryAssetUrl, sec);
+      }
 
-      let placements: VtoPlacementTransform[] = [];
+      const frameAspect =
+        img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
+      const cache = photoLandmarksRef.current;
 
-      if (detectFresh) {
-        setTelemetry({
+      // Immediately show uploaded photo preview while running missing landmark detectors
+      const needsFace =
+        (config.jewelryType === "earring" ||
+          config.jewelryType === "necklace") &&
+        !cache.hasAttemptedFace;
+      const needsPose =
+        (config.jewelryType === "necklace" ||
+          config.jewelryType === "bracelet") &&
+        !cache.hasAttemptedPose;
+      const needsHand =
+        (config.jewelryType === "ring" || config.jewelryType === "bracelet") &&
+        !cache.hasAttemptedHand;
+
+      if (needsFace || needsPose || needsHand) {
+        renderVtoFrame({
+          canvas: canvasRef.current,
+          backgroundSource: img,
+          backgroundWidth: img.naturalWidth,
+          backgroundHeight: img.naturalHeight,
+          mirrorBackground: false,
+          fitMode: "contain",
+          placements: [],
+          assetImages: assetImagesRef.current,
+          brightness: adjustmentRef.current.brightness,
+        });
+
+        updateTelemetrySafe({
           mode: "photo",
           trackingState: "loading-model",
-          label: "Running Browser MediaPipe Landmark Detection...",
+          label: "Photo Preview · Detecting Anatomical Landmarks Locally...",
+          hint: "Running MediaPipe inside your browser — your photograph never leaves this device.",
         });
 
         try {
-          if (vtoAssetConfig.jewelryType === "earring") {
-            const detector = await createFaceLandmarker("IMAGE");
-            const res = detector.detect(img);
-            detector.close();
-            if (res.faceLandmarks?.[0]) {
-              placements = solveEarringPlacements(
-                res.faceLandmarks[0],
-                vtoAssetConfig,
-                DEFAULT_VTO_ADJUSTMENT
-              );
-            }
-          } else if (vtoAssetConfig.jewelryType === "necklace") {
-            const [poseDet, faceDet] = await Promise.all([
-              createPoseLandmarker("IMAGE"),
-              createFaceLandmarker("IMAGE"),
-            ]);
-            const poseRes = poseDet.detect(img);
-            const faceRes = faceDet.detect(img);
-            poseDet.close();
-            faceDet.close();
-            placements = solveNecklacePlacement(
-              {
-                poseLandmarks: poseRes.landmarks?.[0],
-                faceLandmarks: faceRes.faceLandmarks?.[0],
-              },
-              vtoAssetConfig,
-              DEFAULT_VTO_ADJUSTMENT
+          if (needsFace) {
+            const det = await getFaceLandmarker("IMAGE");
+            const res = det.detect(img);
+            cache.face = res.faceLandmarks?.[0];
+            cache.hasAttemptedFace = true;
+          }
+          if (needsPose) {
+            const det = await getPoseLandmarker("IMAGE");
+            const res = det.detect(img);
+            cache.pose = res.landmarks?.[0];
+            cache.hasAttemptedPose = true;
+          }
+          if (needsHand) {
+            const det = await getHandLandmarker("IMAGE");
+            const res = det.detect(img);
+            cache.hands = res.landmarks ?? [];
+            cache.handedness = (res.handedness ?? []).map(
+              (h) => h[0]?.categoryName ?? "Unknown"
             );
-          } else if (
-            vtoAssetConfig.jewelryType === "ring" ||
-            vtoAssetConfig.jewelryType === "bracelet"
-          ) {
-            const handDet = await createHandLandmarker("IMAGE");
-            const handRes = handDet.detect(img);
-            handDet.close();
-            if (handRes.landmarks?.[0]) {
-              placements =
-                vtoAssetConfig.jewelryType === "ring"
-                  ? solveRingPlacement(
-                      handRes.landmarks[0],
-                      vtoAssetConfig,
-                      adjustmentRef.current
-                    )
-                  : solveBraceletPlacement(
-                      handRes.landmarks[0],
-                      vtoAssetConfig,
-                      DEFAULT_VTO_ADJUSTMENT
-                    );
-            }
+            cache.hasAttemptedHand = true;
           }
         } catch {
-          placements = [];
+          if (needsFace) cache.hasAttemptedFace = true;
+          if (needsPose) cache.hasAttemptedPose = true;
+          if (needsHand) cache.hasAttemptedHand = true;
         }
-
-        photoDetectedPlacementsRef.current = placements;
-      } else {
-        placements = photoDetectedPlacementsRef.current ?? [];
       }
 
-      const detected = placements.length > 0;
+      // Solve fresh placements directly from cached raw landmarks for current product & finger
+      const manual = adjustmentRef.current;
+      let solved: VtoPlacementTransform[] = [];
+
+      if (config.jewelryType === "earring" && cache.face) {
+        solved = solveEarringPlacements(cache.face, config, manual, frameAspect);
+      } else if (config.jewelryType === "necklace") {
+        solved = solveNecklacePlacement(
+          { poseLandmarks: cache.pose, faceLandmarks: cache.face },
+          config,
+          manual,
+          frameAspect
+        );
+      } else if (config.jewelryType === "ring" && cache.hands?.[0]) {
+        solved = solveRingPlacement(cache.hands[0], config, manual, frameAspect);
+      } else if (config.jewelryType === "bracelet" && cache.hands?.[0]) {
+        solved = solveBraceletPlacement(
+          cache.hands[0],
+          config,
+          manual,
+          frameAspect,
+          cache.pose
+        );
+      }
+
+      const detected = solved.length > 0;
       const finalPlacements = detected
-        ? placements.map((p) => ({
-            ...p,
-            x: p.x + adjustmentRef.current.offsetX,
-            y: p.y + adjustmentRef.current.offsetY,
-            widthNorm: p.widthNorm * adjustmentRef.current.scaleMultiplier,
-            rotationRad:
-              p.rotationRad +
-              (adjustmentRef.current.rotationDeg * Math.PI) / 180,
-            opacity: p.opacity * adjustmentRef.current.opacity,
-          }))
-        : [buildManualFallbackPlacement(vtoAssetConfig, adjustmentRef.current)];
+        ? solved
+        : [buildManualFallbackPlacement(config, manual)];
 
       if (!canvasRef.current) return;
+      const photoKey = `photo:${img.src.slice(0, 64)}:${img.naturalWidth}x${img.naturalHeight}`;
+      if (staticFrameProbeRef.current.key !== photoKey) {
+        staticFrameProbeRef.current = {
+          key: photoKey,
+          buffer: sampleBackgroundFrameBuffer(
+            img,
+            img.naturalWidth,
+            img.naturalHeight,
+            false
+          ),
+        };
+      }
+
       renderVtoFrame({
         canvas: canvasRef.current,
         backgroundSource: img,
         backgroundWidth: img.naturalWidth,
         backgroundHeight: img.naturalHeight,
         mirrorBackground: false,
+        fitMode: "contain",
         placements: finalPlacements,
-        assetImages: assets,
-        brightness: adjustmentRef.current.brightness,
+        assetImages: assetImagesRef.current,
+        brightness: manual.brightness,
+        frameBuffer: staticFrameProbeRef.current.buffer,
+        autoLighting: manual.autoLighting ?? true,
       });
 
-      setTelemetry({
+      updateTelemetrySafe({
         mode: "photo",
         trackingState: detected ? "landmarks-detected" : "manual-fallback",
         label: detected
-          ? "Photo Mode · MediaPipe Landmarks Detected (Local Browser)"
-          : "Photo Mode · Low Landmark Confidence — Manual Positioning Active",
+          ? "Photo Mode · Landmarks Fitted (Browser-Local)"
+          : "Photo Mode · Landmarks Not Detected — Manual Positioning Active",
         hint: detected
-          ? "Fine-tune placement with the sliders below. Your photo never leaves this browser."
-          : "Could not reliably detect landmarks in this photo — use the X/Y, scale, and rotation sliders to position manually.",
+          ? "Switch jewelry pieces or fine-tune with sliders without re-uploading. Your photo stays local."
+          : "Could not reliably detect the required body landmarks in this photo. Adjust position manually or upload a clearer front-lit photo.",
       });
     },
-    [vtoAssetConfig]
+    [updateTelemetrySafe]
   );
 
-  // Re-render uploaded photo when adjustments or selected jewelry change
   useEffect(() => {
-    if (mode !== "photo" || !uploadedPhotoRef.current) return;
-    void runPhotoRender(uploadedPhotoRef.current, false);
-  }, [mode, vtoAssetConfig, adjustment, runPhotoRender]);
+    if (mode !== "photo" || !uploadedPhotoRef.current || !vtoAssetConfig) return;
+    void runPhotoRender(uploadedPhotoRef.current, vtoAssetConfig);
+  }, [mode, vtoAssetConfig, adjustment, resizeTick, runPhotoRender]);
 
   async function handlePhotoUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -442,9 +630,13 @@ export function TryOnStudio({
     try {
       const sanitizedImg = await loadSanitizedLocalPhoto(file);
       uploadedPhotoRef.current = sanitizedImg;
+      photoLandmarksRef.current = {};
+      setHasUploadedPhoto(true);
       setMode("photo");
-      setAdjustment(DEFAULT_VTO_ADJUSTMENT);
-      await runPhotoRender(sanitizedImg, true);
+      setAdjustment((prev) => ({
+        ...DEFAULT_VTO_ADJUSTMENT,
+        selectedFinger: prev.selectedFinger,
+      }));
     } catch (err) {
       setPhotoError(
         err instanceof Error ? err.message : "Could not process selected photo."
@@ -454,27 +646,79 @@ export function TryOnStudio({
     }
   }
 
-  // MODE 3: Live WebRTC Camera + Real-Time MediaPipe VIDEO Tracking
+  function handleRemovePhoto() {
+    uploadedPhotoRef.current = null;
+    photoLandmarksRef.current = {};
+    setHasUploadedPhoto(false);
+    setPhotoError(null);
+    setAdjustment(DEFAULT_VTO_ADJUSTMENT);
+    setMode("model");
+  }
+
+  // MODE 3: Continuous Live WebRTC Camera + Singleton MediaPipe VIDEO Tracking
+  // Only restarts when `mode` or `facingMode` changes — switching products or categories keeps the camera live!
   useEffect(() => {
-    if (mode !== "camera" || !vtoAssetConfig) return;
+    if (mode !== "camera") return;
 
     let cancelled = false;
     let rafId = 0;
-    let faceLandmarker: FaceLandmarker | null = null;
-    let handLandmarker: HandLandmarker | null = null;
-    let poseLandmarker: PoseLandmarker | null = null;
-    let lastInferenceMs = 0;
-    let latestPlacements: VtoPlacementTransform[] = [];
+    let faceDet: FaceLandmarker | null = null;
+    let handDet: HandLandmarker | null = null;
+    let poseDet: PoseLandmarker | null = null;
+    let loadingFace = false;
+    let loadingHand = false;
+    let loadingPose = false;
 
+    let lastInferenceMs = 0;
+    let lastValidTimeMs = 0;
+    let lastValidPlacements: VtoPlacementTransform[] = [];
+    let activeVideoTimestamp = 0;
+    let lastProbeMs = 0;
+    let liveFrameBuffer: SampledFrameBuffer | null = null;
+
+    lightingTrackerRef.current.reset();
     const smootherMap = smootherMapRef.current;
     smootherMap.clear();
 
+    const ensureDetectorsFor = (cat: VtoCategory) => {
+      if ((cat === "earring" || cat === "necklace") && !faceDet && !loadingFace) {
+        loadingFace = true;
+        void getFaceLandmarker("VIDEO")
+          .then((d) => {
+            if (!cancelled) faceDet = d;
+          })
+          .catch(() => {
+            loadingFace = false;
+          });
+      }
+      if ((cat === "necklace" || cat === "bracelet") && !poseDet && !loadingPose) {
+        loadingPose = true;
+        void getPoseLandmarker("VIDEO")
+          .then((d) => {
+            if (!cancelled) poseDet = d;
+          })
+          .catch(() => {
+            loadingPose = false;
+          });
+      }
+      if ((cat === "ring" || cat === "bracelet") && !handDet && !loadingHand) {
+        loadingHand = true;
+        void getHandLandmarker("VIDEO")
+          .then((d) => {
+            if (!cancelled) handDet = d;
+          })
+          .catch(() => {
+            loadingHand = false;
+          });
+      }
+    };
+
     async function bootLiveCamera() {
-      if (!vtoAssetConfig) return;
-      setTelemetry({
+      updateTelemetrySafe({
         mode: "camera",
         trackingState: "loading-model",
-        label: "Requesting Camera Permission & Loading MediaPipe...",
+        label: "Requesting Camera Permission & Initializing Tracker...",
+        hint: "Allow camera access when prompted. Frames stay strictly inside your browser.",
       });
 
       try {
@@ -490,20 +734,8 @@ export function TryOnStudio({
         video.srcObject = stream;
         await video.play();
 
-        const primaryAsset = await loadCorsImage(vtoAssetConfig.primaryAssetUrl);
-        const assets = new Map<string, HTMLImageElement>([
-          [vtoAssetConfig.primaryAssetUrl, primaryAsset],
-        ]);
-
-        if (vtoAssetConfig.jewelryType === "earring") {
-          faceLandmarker = await createFaceLandmarker("VIDEO");
-        } else if (vtoAssetConfig.jewelryType === "necklace") {
-          [poseLandmarker, faceLandmarker] = await Promise.all([
-            createPoseLandmarker("VIDEO"),
-            createFaceLandmarker("VIDEO"),
-          ]);
-        } else {
-          handLandmarker = await createHandLandmarker("VIDEO");
+        if (vtoAssetConfigRef.current) {
+          ensureDetectorsFor(vtoAssetConfigRef.current.jewelryType);
         }
 
         if (cancelled) return;
@@ -511,85 +743,189 @@ export function TryOnStudio({
         const tick = (nowMs: number) => {
           if (cancelled || !videoRef.current || !canvasRef.current) return;
           const v = videoRef.current;
+          const cfg = vtoAssetConfigRef.current;
 
-          if (v.readyState >= 2 && v.videoWidth > 0) {
-            // Run MediaPipe inference at ~20 FPS while rendering smoothly at 60 FPS
-            if (nowMs - lastInferenceMs >= 48) {
+          if (v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0 && cfg) {
+            ensureDetectorsFor(cfg.jewelryType);
+            const frameAspect = v.videoWidth / v.videoHeight;
+            const manual = adjustmentRef.current;
+
+            const isReady =
+              (cfg.jewelryType === "earring" && Boolean(faceDet)) ||
+              (cfg.jewelryType === "necklace" && Boolean(faceDet || poseDet)) ||
+              ((cfg.jewelryType === "ring" || cfg.jewelryType === "bracelet") &&
+                Boolean(handDet));
+
+            if (!isReady) {
+              updateTelemetrySafe({
+                mode: "camera",
+                trackingState: "loading-model",
+                label: "Live Camera Active · Loading Landmark Model...",
+                hint: "First load caches the MediaPipe tracker in browser memory.",
+              });
+            } else if (nowMs - lastInferenceMs >= 42) {
               lastInferenceMs = nowMs;
-              const manual = adjustmentRef.current;
-              let raw: VtoPlacementTransform[] = [];
+              // MediaPipe VIDEO requires strictly monotonically increasing integer timestamps
+              const ts = Math.max(activeVideoTimestamp + 1, Math.round(nowMs));
+              activeVideoTimestamp = ts;
 
-              if (vtoAssetConfig.jewelryType === "earring" && faceLandmarker) {
-                const res = faceLandmarker.detectForVideo(v, nowMs);
-                if (res.faceLandmarks?.[0]) {
-                  raw = solveEarringPlacements(
-                    res.faceLandmarks[0],
-                    vtoAssetConfig,
-                    manual
+              let raw: VtoPlacementTransform[] = [];
+              try {
+                if (cfg.jewelryType === "earring" && faceDet) {
+                  const res = faceDet.detectForVideo(v, ts);
+                  if (res.faceLandmarks?.[0]) {
+                    raw = solveEarringPlacements(
+                      res.faceLandmarks[0],
+                      cfg,
+                      manual,
+                      frameAspect
+                    );
+                  }
+                } else if (cfg.jewelryType === "necklace") {
+                  const poseRes = poseDet?.detectForVideo(v, ts);
+                  const faceRes = faceDet?.detectForVideo(v, ts);
+                  raw = solveNecklacePlacement(
+                    {
+                      poseLandmarks: poseRes?.landmarks?.[0],
+                      faceLandmarks: faceRes?.faceLandmarks?.[0],
+                    },
+                    cfg,
+                    manual,
+                    frameAspect
                   );
+                } else if (handDet) {
+                  const handRes = handDet.detectForVideo(v, ts);
+                  const primaryHand = handRes.landmarks?.[0];
+                  if (primaryHand) {
+                    if (cfg.jewelryType === "ring") {
+                      raw = solveRingPlacement(
+                        primaryHand,
+                        cfg,
+                        manual,
+                        frameAspect
+                      );
+                    } else {
+                      const poseRes = poseDet?.detectForVideo(v, ts);
+                      raw = solveBraceletPlacement(
+                        primaryHand,
+                        cfg,
+                        manual,
+                        frameAspect,
+                        poseRes?.landmarks?.[0]
+                      );
+                    }
+                  }
                 }
-              } else if (vtoAssetConfig.jewelryType === "necklace") {
-                const poseRes = poseLandmarker?.detectForVideo(v, nowMs);
-                const faceRes = faceLandmarker?.detectForVideo(v, nowMs);
-                raw = solveNecklacePlacement(
-                  {
-                    poseLandmarks: poseRes?.landmarks?.[0],
-                    faceLandmarks: faceRes?.faceLandmarks?.[0],
-                  },
-                  vtoAssetConfig,
-                  manual
-                );
-              } else if (handLandmarker) {
-                const handRes = handLandmarker.detectForVideo(v, nowMs);
-                if (handRes.landmarks?.[0]) {
-                  raw =
-                    vtoAssetConfig.jewelryType === "ring"
-                      ? solveRingPlacement(
-                          handRes.landmarks[0],
-                          vtoAssetConfig,
-                          manual
-                        )
-                      : solveBraceletPlacement(
-                          handRes.landmarks[0],
-                          vtoAssetConfig,
-                          manual
-                        );
-                }
+              } catch {
+                raw = [];
               }
 
-              // Temporal One Euro Filter smoothing per anchor ID
-              latestPlacements = raw.map((item) => {
-                let smoother = smootherMap.get(item.id);
-                if (!smoother) {
-                  smoother = new TransformSmoother();
-                  smootherMap.set(item.id, smoother);
+              if (raw.length > 0) {
+                // Reset smoother cleanly if resuming after an extended loss so jewelry doesn't snap from old location
+                if (
+                  lastValidTimeMs > 0 &&
+                  nowMs - lastValidTimeMs > COAST_HOLD_MS + COAST_FADE_MS
+                ) {
+                  smootherMap.clear();
                 }
-                const s = smoother.smooth(item, nowMs);
-                return { ...item, ...s };
-              });
 
-              setTelemetry({
-                mode: "camera",
-                trackingState:
-                  latestPlacements.length > 0
-                    ? "landmarks-detected"
-                    : "idle",
-                label:
-                  latestPlacements.length > 0
-                    ? "Live Camera · MediaPipe Landmark Tracking Active"
-                    : "Live Camera · Center Your Face / Hand in Clear Light",
-              });
+                lastValidTimeMs = nowMs;
+                lastValidPlacements = raw.map((item) => {
+                  let smoother = smootherMap.get(item.id);
+                  if (!smoother) {
+                    smoother = new TransformSmoother();
+                    smootherMap.set(item.id, smoother);
+                  }
+                  const s = smoother.smooth(item, nowMs);
+                  return { ...item, ...s };
+                });
+
+                updateTelemetrySafe({
+                  mode: "camera",
+                  trackingState: "landmarks-detected",
+                  label: "Live Camera · Tracking Active",
+                  hint: "Switch jewelry items anytime without interrupting your live camera.",
+                });
+              } else {
+                const elapsedLoss = nowMs - lastValidTimeMs;
+                if (elapsedLoss > COAST_HOLD_MS + COAST_FADE_MS) {
+                  lastValidPlacements = [];
+                  smootherMap.clear();
+                  const hint =
+                    VTO_CATEGORIES.find((c) => c.id === cfg.jewelryType)
+                      ?.cameraHint ?? "Center yourself in bright, even lighting.";
+                  updateTelemetrySafe({
+                    mode: "camera",
+                    trackingState: "idle",
+                    label: "Live Camera · Searching for Landmarks",
+                    hint,
+                  });
+                } else if (elapsedLoss > COAST_HOLD_MS) {
+                  updateTelemetrySafe({
+                    mode: "camera",
+                    trackingState: "coasting",
+                    label: "Live Camera · Holding Position",
+                    hint: "Keep your face, hand, or wrist in frame for continuous tracking.",
+                  });
+                }
+              }
             }
+
+            // Compute fade opacity smoothly if coasting after momentary occlusion
+            let renderPlacements = lastValidPlacements;
+            if (lastValidPlacements.length > 0 && lastValidTimeMs > 0) {
+              const lossAge = nowMs - lastValidTimeMs;
+              if (lossAge > COAST_HOLD_MS) {
+                const fade = Math.max(
+                  0,
+                  1 - (lossAge - COAST_HOLD_MS) / COAST_FADE_MS
+                );
+                renderPlacements = lastValidPlacements.map((p) => ({
+                  ...p,
+                  opacity: p.opacity * fade,
+                }));
+              }
+            }
+
+            // Sample throttled low-res lighting & skin-boundary probe (~5Hz) for live scene adaptation
+            const mirrorSelfie = facingMode === "user";
+            if (!liveFrameBuffer || nowMs - lastProbeMs >= 180) {
+              lastProbeMs = nowMs;
+              liveFrameBuffer = sampleBackgroundFrameBuffer(
+                v,
+                v.videoWidth,
+                v.videoHeight,
+                mirrorSelfie
+              );
+            }
+
+            const focusPlacement = renderPlacements[0];
+            const focusX = focusPlacement
+              ? mirrorSelfie
+                ? 1 - focusPlacement.x
+                : focusPlacement.x
+              : 0.5;
+            const focusY = focusPlacement ? focusPlacement.y : 0.5;
+            const smoothedLighting = lightingTrackerRef.current.update(
+              liveFrameBuffer,
+              focusX,
+              focusY,
+              nowMs
+            );
 
             renderVtoFrame({
               canvas: canvasRef.current,
               backgroundSource: v,
               backgroundWidth: v.videoWidth,
               backgroundHeight: v.videoHeight,
-              mirrorBackground: facingMode === "user",
-              placements: latestPlacements,
-              assetImages: assets,
-              brightness: adjustmentRef.current.brightness,
+              mirrorBackground: mirrorSelfie,
+              fitMode: "cover",
+              placements: renderPlacements,
+              assetImages: assetImagesRef.current,
+              brightness: manual.brightness,
+              frameBuffer: liveFrameBuffer,
+              lightingOverride: smoothedLighting,
+              autoLighting: manual.autoLighting ?? true,
             });
           }
 
@@ -600,7 +936,7 @@ export function TryOnStudio({
       } catch (err) {
         if (!cancelled) {
           stopLiveCamera();
-          setTelemetry({
+          updateTelemetrySafe({
             mode: "camera",
             trackingState: "camera-denied",
             label: "Camera Permission Unavailable",
@@ -618,12 +954,9 @@ export function TryOnStudio({
     return () => {
       cancelled = true;
       cancelAnimationFrame(rafId);
-      faceLandmarker?.close();
-      handLandmarker?.close();
-      poseLandmarker?.close();
       stopLiveCamera();
     };
-  }, [mode, facingMode, vtoAssetConfig, stopLiveCamera]);
+  }, [mode, facingMode, stopLiveCamera, updateTelemetrySafe]);
 
   function handleResetPreview() {
     setAdjustment(DEFAULT_VTO_ADJUSTMENT);
@@ -631,6 +964,11 @@ export function TryOnStudio({
     if (mode === "camera") {
       stopLiveCamera();
     }
+    setMode("model");
+  }
+
+  function handleStopCamera() {
+    stopLiveCamera();
     setMode("model");
   }
 
@@ -644,13 +982,184 @@ export function TryOnStudio({
 
   const stock = selectedVariant ? getAvailableStock(selectedVariant) : 0;
 
+  // Shared Fit & Lighting Controls block (used inline on desktop and inside Sheet on mobile)
+  const fitAdjustmentsPanel = (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.16em] text-obsidian uppercase">
+          <Sliders className="size-4 text-gold-deep" aria-hidden="true" />
+          Fit &amp; Lighting Fine-Tuning
+        </p>
+        <button
+          type="button"
+          onClick={() => setAdjustment(DEFAULT_VTO_ADJUSTMENT)}
+          className="text-xs font-medium text-taupe underline-offset-4 hover:text-obsidian hover:underline"
+        >
+          Reset Sliders
+        </button>
+      </div>
+
+      {activeCategory === "ring" ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-taupe">Finger:</span>
+          {FINGERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() =>
+                setAdjustment((prev) => ({ ...prev, selectedFinger: f.id }))
+              }
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                adjustment.selectedFinger === f.id
+                  ? "border-gold bg-champagne text-obsidian"
+                  : "border-sand bg-ivory text-taupe hover:text-obsidian"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <div className="flex justify-between text-xs">
+            <Label className="text-xs text-taupe">Horizontal (X)</Label>
+            <span className="font-mono text-obsidian">
+              {Math.round(adjustment.offsetX * 100)}%
+            </span>
+          </div>
+          <Slider
+            value={[adjustment.offsetX]}
+            min={-0.2}
+            max={0.2}
+            step={0.005}
+            onValueChange={([v]) =>
+              setAdjustment((prev) => ({ ...prev, offsetX: v ?? 0 }))
+            }
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex justify-between text-xs">
+            <Label className="text-xs text-taupe">Vertical (Y)</Label>
+            <span className="font-mono text-obsidian">
+              {Math.round(adjustment.offsetY * 100)}%
+            </span>
+          </div>
+          <Slider
+            value={[adjustment.offsetY]}
+            min={-0.2}
+            max={0.2}
+            step={0.005}
+            onValueChange={([v]) =>
+              setAdjustment((prev) => ({ ...prev, offsetY: v ?? 0 }))
+            }
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex justify-between text-xs">
+            <Label className="text-xs text-taupe">Scale / Size</Label>
+            <span className="font-mono text-obsidian">
+              {Math.round(adjustment.scaleMultiplier * 100)}%
+            </span>
+          </div>
+          <Slider
+            value={[adjustment.scaleMultiplier]}
+            min={0.6}
+            max={1.6}
+            step={0.02}
+            onValueChange={([v]) =>
+              setAdjustment((prev) => ({
+                ...prev,
+                scaleMultiplier: v ?? 1,
+              }))
+            }
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex justify-between text-xs">
+            <Label className="text-xs text-taupe">Rotation &amp; Light</Label>
+            <span className="font-mono text-obsidian">
+              {adjustment.rotationDeg}° · {Math.round(adjustment.brightness * 100)}%
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Slider
+              aria-label="Rotation angle"
+              value={[adjustment.rotationDeg]}
+              min={-40}
+              max={40}
+              step={1}
+              onValueChange={([v]) =>
+                setAdjustment((prev) => ({ ...prev, rotationDeg: v ?? 0 }))
+              }
+            />
+            <Slider
+              aria-label="Lighting brightness"
+              value={[adjustment.brightness]}
+              min={0.8}
+              max={1.25}
+              step={0.02}
+              onValueChange={([v]) =>
+                setAdjustment((prev) => ({ ...prev, brightness: v ?? 1 }))
+              }
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sand/70 pt-3">
+        <label className="flex cursor-pointer items-center gap-2.5 text-xs text-obsidian">
+          <Checkbox
+            checked={adjustment.autoLighting ?? true}
+            onCheckedChange={(checked) =>
+              setAdjustment((prev) => ({
+                ...prev,
+                autoLighting: Boolean(checked),
+              }))
+            }
+          />
+          <span>
+            Auto Scene Lighting &amp; Skin Shadows{" "}
+            <span className="text-taupe">(matches ambient exposure &amp; light angle)</span>
+          </span>
+        </label>
+      </div>
+
+      <div className="flex flex-col justify-between gap-3 border-t border-sand pt-4 sm:flex-row sm:items-center">
+        <label className="flex cursor-pointer items-center gap-2.5 text-xs text-taupe">
+          <Checkbox
+            checked={downloadConsent}
+            onCheckedChange={(checked) => setDownloadConsent(Boolean(checked))}
+          />
+          <span>I consent to download this local preview image</span>
+        </label>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!downloadConsent}
+          onClick={handleDownloadSnapshot}
+          className="border-gold/70 bg-ivory text-xs text-obsidian hover:bg-champagne disabled:opacity-45"
+        >
+          <Download className="mr-1.5 size-3.5" aria-hidden="true" />
+          Download Preview
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,58%)_minmax(0,42%)] lg:items-start xl:gap-8">
-      {/* LEFT STAGE (~58% desktop): Large Model / Photo / Live Camera Preview */}
-      <div className="min-w-0 space-y-5">
-        {/* Mode Switcher Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sand bg-alabaster p-3">
-          <div className="flex flex-wrap gap-1.5">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,58%)_minmax(0,42%)] lg:items-start xl:grid-cols-[minmax(0,60%)_minmax(0,40%)] xl:gap-8">
+      {/* LEFT / PRIMARY PREVIEW STAGE */}
+      <div className="min-w-0 space-y-4">
+        {/* Top Mode & Camera Control Toolbar — placed cleanly ABOVE canvas so it never obscures the face/jewelry */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sand bg-alabaster p-2.5 sm:p-3">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <Button
               type="button"
               size="sm"
@@ -659,13 +1168,13 @@ export function TryOnStudio({
                 stopLiveCamera();
                 setMode("model");
               }}
-              className={
+              className={`h-9 px-3 text-xs sm:h-10 sm:px-3.5 sm:text-sm ${
                 mode === "model"
-                  ? "bg-obsidian text-ivory"
+                  ? "bg-obsidian text-ivory hover:bg-obsidian/90"
                   : "border-sand bg-ivory text-obsidian hover:bg-champagne"
-              }
+              }`}
             >
-              <User className="mr-1.5 size-3.5" aria-hidden="true" />
+              <User className="mr-1.5 size-4" aria-hidden="true" />
               Studio Model
             </Button>
 
@@ -674,14 +1183,16 @@ export function TryOnStudio({
               size="sm"
               variant={mode === "photo" ? "default" : "outline"}
               onClick={() => fileInputRef.current?.click()}
-              className={
+              className={`h-9 px-3 text-xs sm:h-10 sm:px-3.5 sm:text-sm ${
                 mode === "photo"
-                  ? "bg-obsidian text-ivory"
+                  ? "bg-obsidian text-ivory hover:bg-obsidian/90"
                   : "border-sand bg-ivory text-obsidian hover:bg-champagne"
-              }
+              }`}
             >
-              <Upload className="mr-1.5 size-3.5" aria-hidden="true" />
-              Upload Photo
+              <Upload className="mr-1.5 size-4" aria-hidden="true" />
+              {hasUploadedPhoto && mode === "photo"
+                ? "Change Photo"
+                : "Upload Photo"}
             </Button>
             <input
               ref={fileInputRef}
@@ -692,20 +1203,29 @@ export function TryOnStudio({
               aria-label="Upload personal photo for local browser try-on"
             />
 
-            <Button
-              type="button"
-              size="sm"
-              variant={mode === "camera" ? "default" : "outline"}
-              onClick={() => setMode("camera")}
-              className={
-                mode === "camera"
-                  ? "bg-obsidian text-ivory"
-                  : "border-sand bg-ivory text-obsidian hover:bg-champagne"
-              }
-            >
-              <Camera className="mr-1.5 size-3.5" aria-hidden="true" />
-              Live Camera
-            </Button>
+            {mode === "camera" ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                onClick={handleStopCamera}
+                className="h-9 px-3 text-xs sm:h-10 sm:px-3.5 sm:text-sm"
+              >
+                <CameraOff className="mr-1.5 size-4" aria-hidden="true" />
+                Stop Camera
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setMode("camera")}
+                className="h-9 border-gold/70 bg-champagne/50 px-3 text-xs text-obsidian hover:bg-champagne sm:h-10 sm:px-3.5 sm:text-sm"
+              >
+                <Camera className="mr-1.5 size-4 text-gold-deep" aria-hidden="true" />
+                Live Camera
+              </Button>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -717,10 +1237,23 @@ export function TryOnStudio({
                 onClick={() =>
                   setFacingMode((m) => (m === "user" ? "environment" : "user"))
                 }
-                className="border-sand bg-ivory text-xs text-obsidian"
+                className="h-9 border-sand bg-ivory px-2.5 text-xs text-obsidian sm:h-10 sm:px-3"
               >
                 <RefreshCw className="mr-1.5 size-3.5" aria-hidden="true" />
-                Flip Camera
+                Flip
+              </Button>
+            ) : null}
+
+            {mode === "photo" && hasUploadedPhoto ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleRemovePhoto}
+                className="h-9 border-sand bg-ivory px-2.5 text-xs text-burgundy hover:bg-burgundy/5 sm:h-10 sm:px-3"
+              >
+                <Trash2 className="mr-1.5 size-3.5" aria-hidden="true" />
+                Remove Photo
               </Button>
             ) : null}
 
@@ -729,10 +1262,10 @@ export function TryOnStudio({
               variant="ghost"
               size="sm"
               onClick={handleResetPreview}
-              className="text-xs text-taupe hover:bg-champagne hover:text-obsidian"
+              className="h-9 px-2.5 text-xs text-taupe hover:bg-champagne hover:text-obsidian sm:h-10"
             >
-              <RotateCcw className="mr-1.5 size-3.5" aria-hidden="true" />
-              Reset Preview
+              <RotateCcw className="mr-1 size-3.5" aria-hidden="true" />
+              Reset
             </Button>
           </div>
         </div>
@@ -746,41 +1279,35 @@ export function TryOnStudio({
           aria-hidden="true"
         />
 
-        {/* Main VTO Canvas Stage */}
-        <div className="relative aspect-[3/4] w-full overflow-hidden rounded-md border border-sand bg-champagne/50 sm:aspect-[4/4] lg:aspect-[5/5]">
+        {/* Responsive Portrait / Landscape Try-On Stage */}
+        <div
+          ref={stageContainerRef}
+          className={`relative mx-auto w-full overflow-hidden rounded-md border border-sand bg-champagne/50 ${
+            mode === "camera"
+              ? "aspect-[3/4] max-h-[68svh] sm:aspect-[4/3] lg:max-h-[720px]"
+              : "aspect-[3/4] max-h-[68svh] lg:max-h-[760px]"
+          }`}
+        >
           <canvas
             ref={canvasRef}
-            className="size-full object-cover"
+            className="size-full block"
             aria-label="Virtual Try-On interactive preview canvas"
           />
 
-          {/* Honest Tracking Status Badge */}
-          <div className="absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
-            <Badge
-              variant="outline"
-              className="border-gold/60 bg-ivory/92 px-3 py-1 text-[15px] font-medium text-obsidian backdrop-blur-sm"
-            >
-              <Sparkles
-                className="mr-1.5 size-3.5 shrink-0 text-gold-deep"
-                aria-hidden="true"
-              />
-              {telemetry.label}
-            </Badge>
-          </div>
-
           {/* Camera Permission Fallback Overlay */}
           {telemetry.trackingState === "camera-denied" ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-ivory/92 p-8 text-center backdrop-blur-sm">
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-ivory/94 p-6 text-center backdrop-blur-sm">
               <Camera className="mb-3 size-8 text-gold-deep" aria-hidden="true" />
-              <p className="font-serif text-2xl font-medium text-obsidian">
+              <p className="font-serif text-xl font-medium text-obsidian sm:text-2xl">
                 Camera Access Not Active
               </p>
               <p className="mt-2 max-w-sm text-sm text-taupe">
                 {telemetry.hint}
               </p>
-              <div className="mt-5 flex gap-2.5">
+              <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                 <Button
                   type="button"
+                  size="sm"
                   onClick={() => setMode("model")}
                   className="bg-obsidian text-ivory"
                 >
@@ -788,6 +1315,7 @@ export function TryOnStudio({
                 </Button>
                 <Button
                   type="button"
+                  size="sm"
                   variant="outline"
                   onClick={() => fileInputRef.current?.click()}
                   className="border-gold bg-alabaster text-obsidian"
@@ -799,29 +1327,231 @@ export function TryOnStudio({
           ) : null}
         </div>
 
+        {/* Non-Obscuring Tracking Status & Guidance Bar */}
+        <div className="flex flex-col gap-2 rounded-md border border-sand bg-alabaster px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <Badge
+              variant="outline"
+              className={`px-2.5 py-0.5 text-xs font-medium ${
+                telemetry.trackingState === "landmarks-detected"
+                  ? "border-emerald/40 bg-emerald/10 text-emerald"
+                  : telemetry.trackingState === "manual-fallback" ||
+                      telemetry.trackingState === "camera-denied"
+                    ? "border-amber/50 bg-amber/10 text-amber"
+                    : "border-gold/60 bg-champagne/60 text-obsidian"
+              }`}
+            >
+              <Sparkles
+                className="mr-1.5 size-3.5 shrink-0"
+                aria-hidden="true"
+              />
+              {telemetry.label}
+            </Badge>
+          </div>
+          <p className="flex items-center gap-1.5 text-xs text-taupe">
+            <Info className="size-3.5 shrink-0 text-gold-deep" aria-hidden="true" />
+            <span>{telemetry.hint ?? activeCategoryMeta?.cameraHint ?? ""}</span>
+          </p>
+        </div>
+
         {photoError ? (
-          <p role="alert" className="text-xs font-medium text-burgundy">
+          <p
+            role="alert"
+            className="rounded-md border border-burgundy/40 bg-burgundy/5 px-4 py-2.5 text-xs font-medium text-burgundy"
+          >
             {photoError}
           </p>
         ) : null}
 
-        {telemetry.hint && telemetry.trackingState !== "camera-denied" ? (
-          <p className="text-xs text-taupe">{telemetry.hint}</p>
-        ) : null}
+        {/* MOBILE QUICK CONTROLS: Horizontal Category Toolbar + Quick Piece Strip + Bottom Sheet */}
+        <div className="space-y-3 rounded-md border border-sand bg-alabaster p-3.5 lg:hidden">
+          <div
+            role="tablist"
+            aria-label="Jewelry categories"
+            className="flex gap-2 overflow-x-auto pb-1"
+          >
+            {VTO_CATEGORIES.map((cat) => {
+              const active = activeCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleCategoryChange(cat.id)}
+                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium tracking-wider uppercase transition-colors ${
+                    active
+                      ? "border-obsidian bg-obsidian text-ivory"
+                      : "border-sand bg-ivory text-taupe hover:border-gold hover:text-obsidian"
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
 
-        {/* Studio Model Switcher (Mode 1) */}
+          {activeCategory === "ring" ? (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              <span className="shrink-0 text-xs font-medium text-taupe">
+                Finger:
+              </span>
+              {FINGERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() =>
+                    setAdjustment((prev) => ({ ...prev, selectedFinger: f.id }))
+                  }
+                  className={`shrink-0 rounded-full border px-3 py-1 text-xs ${
+                    adjustment.selectedFinger === f.id
+                      ? "border-gold bg-champagne font-medium text-obsidian"
+                      : "border-sand bg-ivory text-taupe"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {/* Horizontal Quick-Pick Product Strip */}
+          <div className="flex gap-2.5 overflow-x-auto pb-1">
+            {categoryProducts.map((product) => {
+              const isSelected = product.id === selectedProduct?.id;
+              const img =
+                product.images.find((i) => i.isPrimary)?.url ??
+                product.images[0]?.url ??
+                "/images/prod-ring-solitaire.jpg";
+              return (
+                <button
+                  key={product.id}
+                  type="button"
+                  onClick={() => handleSelectProduct(product)}
+                  className={`flex w-36 shrink-0 flex-col overflow-hidden rounded-md border text-left transition-all ${
+                    isSelected
+                      ? "border-gold bg-champagne/60 ring-2 ring-gold/40"
+                      : "border-sand bg-ivory"
+                  }`}
+                >
+                  <div className="relative aspect-square w-full bg-champagne/40">
+                    <Image
+                      src={img}
+                      alt={product.name}
+                      fill
+                      sizes="144px"
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="p-2">
+                    <p className="line-clamp-1 font-serif text-sm font-medium text-obsidian">
+                      {product.name}
+                    </p>
+                    <p className="price-php text-xs font-semibold text-obsidian">
+                      {formatPhpFromCentavos(product.basePriceCentavos, {
+                        trimZeroCentavos: true,
+                      })}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2 pt-1">
+            <Sheet
+              open={mobileControlsOpen}
+              onOpenChange={setMobileControlsOpen}
+            >
+              <SheetTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-10 border-sand bg-ivory px-3 text-xs text-obsidian"
+                >
+                  <Sliders className="mr-1.5 size-3.5 text-gold-deep" aria-hidden="true" />
+                  Fit &amp; Options
+                </Button>
+              </SheetTrigger>
+              <SheetContent
+                side="bottom"
+                className="max-h-[82svh] overflow-y-auto border-t border-sand bg-ivory px-5 pb-6"
+              >
+                <SheetHeader className="text-left">
+                  <SheetTitle className="font-serif text-xl text-obsidian">
+                    Fit Adjustments &amp; Model Options
+                  </SheetTitle>
+                  <SheetDescription className="text-xs text-taupe">
+                    Fine-tune alignment, switch models, or download a consented preview.
+                  </SheetDescription>
+                </SheetHeader>
+
+                <div className="mt-4 space-y-5">
+                  {mode === "model" && categoryModels.length > 1 ? (
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold tracking-wider text-obsidian uppercase">
+                        Switch Studio Model
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {categoryModels.map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setSelectedModelId(m.id)}
+                            className={`rounded-full border px-3.5 py-1.5 text-xs ${
+                              activeModel?.id === m.id
+                                ? "border-gold bg-champagne font-medium text-obsidian"
+                                : "border-sand bg-alabaster text-taupe"
+                            }`}
+                          >
+                            {m.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {fitAdjustmentsPanel}
+                </div>
+              </SheetContent>
+            </Sheet>
+
+            {selectedProduct ? (
+              <Button
+                type="button"
+                size="sm"
+                disabled={!selectedVariant || stock <= 0}
+                onClick={() => {
+                  if (selectedVariant) {
+                    addToCart(selectedProduct, selectedVariant, 1);
+                  }
+                }}
+                className="h-10 flex-1 bg-obsidian text-xs font-medium tracking-[0.12em] text-ivory uppercase hover:bg-obsidian/90"
+              >
+                <ShoppingBag className="mr-1.5 size-4" aria-hidden="true" />
+                Add to Bag
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Studio Model Switcher (Desktop Mode 1) */}
         {mode === "model" && categoryModels.length > 1 ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-md border border-sand bg-alabaster p-3">
+          <div className="hidden flex-wrap items-center gap-2 rounded-md border border-sand bg-alabaster p-3.5 lg:flex">
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-taupe">
-              <ImageIcon className="size-3.5 text-gold-deep" aria-hidden="true" />
-              Switch Model:
+              <ImageIcon
+                className="size-4 text-gold-deep"
+                aria-hidden="true"
+              />
+              Switch Studio Model:
             </span>
             {categoryModels.map((m) => (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => setSelectedModelId(m.id)}
-                className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+                className={`rounded-full border px-3.5 py-1.5 text-xs transition-colors ${
                   activeModel?.id === m.id
                     ? "border-gold bg-champagne font-medium text-obsidian"
                     : "border-sand bg-ivory text-taupe hover:border-gold/70 hover:text-obsidian"
@@ -833,182 +1563,33 @@ export function TryOnStudio({
           </div>
         ) : null}
 
-        {/* Manual Fine-Tuning Adjustments + Consented Snapshot Download */}
-        <div className="space-y-4 rounded-md border border-sand bg-alabaster p-5">
-          <div className="flex items-center justify-between">
-            <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-obsidian uppercase">
-              <Sliders className="size-3.5 text-gold-deep" aria-hidden="true" />
-              Manual Fit & Lighting Adjustments
-            </p>
-            <button
-              type="button"
-              onClick={() => setAdjustment(DEFAULT_VTO_ADJUSTMENT)}
-              className="text-xs text-taupe hover:text-obsidian"
-            >
-              Reset Sliders
-            </button>
-          </div>
-
-          {activeCategory === "ring" ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-taupe">Target Finger:</span>
-              {FINGERS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() =>
-                    setAdjustment((prev) => ({ ...prev, selectedFinger: f.id }))
-                  }
-                  className={`rounded-full border px-3 py-1 text-xs ${
-                    adjustment.selectedFinger === f.id
-                      ? "border-gold bg-champagne font-medium text-obsidian"
-                      : "border-sand bg-ivory text-taupe hover:text-obsidian"
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs">
-                <Label className="text-taupe">Horizontal Nudge (X)</Label>
-                <span className="font-mono text-obsidian">
-                  {Math.round(adjustment.offsetX * 100)}%
-                </span>
-              </div>
-              <Slider
-                value={[adjustment.offsetX]}
-                min={-0.2}
-                max={0.2}
-                step={0.005}
-                onValueChange={([v]) =>
-                  setAdjustment((prev) => ({ ...prev, offsetX: v ?? 0 }))
-                }
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs">
-                <Label className="text-taupe">Vertical Nudge (Y)</Label>
-                <span className="font-mono text-obsidian">
-                  {Math.round(adjustment.offsetY * 100)}%
-                </span>
-              </div>
-              <Slider
-                value={[adjustment.offsetY]}
-                min={-0.2}
-                max={0.2}
-                step={0.005}
-                onValueChange={([v]) =>
-                  setAdjustment((prev) => ({ ...prev, offsetY: v ?? 0 }))
-                }
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs">
-                <Label className="text-taupe">Scale / Proportion</Label>
-                <span className="font-mono text-obsidian">
-                  {Math.round(adjustment.scaleMultiplier * 100)}%
-                </span>
-              </div>
-              <Slider
-                value={[adjustment.scaleMultiplier]}
-                min={0.6}
-                max={1.6}
-                step={0.02}
-                onValueChange={([v]) =>
-                  setAdjustment((prev) => ({
-                    ...prev,
-                    scaleMultiplier: v ?? 1,
-                  }))
-                }
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs">
-                <Label className="text-taupe">Rotation & Lighting</Label>
-                <span className="font-mono text-obsidian">
-                  {adjustment.rotationDeg}° ·{" "}
-                  {Math.round(adjustment.brightness * 100)}%
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <Slider
-                  aria-label="Rotation angle"
-                  value={[adjustment.rotationDeg]}
-                  min={-40}
-                  max={40}
-                  step={1}
-                  onValueChange={([v]) =>
-                    setAdjustment((prev) => ({ ...prev, rotationDeg: v ?? 0 }))
-                  }
-                />
-                <Slider
-                  aria-label="Lighting brightness"
-                  value={[adjustment.brightness]}
-                  min={0.8}
-                  max={1.25}
-                  step={0.02}
-                  onValueChange={([v]) =>
-                    setAdjustment((prev) => ({ ...prev, brightness: v ?? 1 }))
-                  }
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-between gap-3 border-t border-sand pt-4 sm:flex-row sm:items-center">
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-taupe">
-              <Checkbox
-                checked={downloadConsent}
-                onCheckedChange={(checked) =>
-                  setDownloadConsent(Boolean(checked))
-                }
-              />
-              <span>I consent to download this local preview image to my device</span>
-            </label>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!downloadConsent}
-              onClick={handleDownloadSnapshot}
-              className="border-gold/70 bg-ivory text-xs text-obsidian hover:bg-champagne disabled:opacity-45"
-            >
-              <Download className="mr-1.5 size-3.5" aria-hidden="true" />
-              Download Preview
-            </Button>
-          </div>
+        {/* Desktop Manual Fine-Tuning Adjustments + Consented Snapshot Download */}
+        <div className="hidden rounded-md border border-sand bg-alabaster p-5 lg:block">
+          {fitAdjustmentsPanel}
         </div>
 
         {/* Privacy Notice */}
-        <p className="flex items-start gap-2 rounded-md border border-sand bg-champagne/40 p-3.5 text-xs leading-relaxed text-taupe">
+        <p className="flex items-start gap-2.5 rounded-md border border-sand bg-champagne/40 p-3.5 text-xs leading-relaxed text-taupe">
           <ShieldCheck
             className="mt-0.5 size-4 shrink-0 text-gold-deep"
             aria-hidden="true"
           />
           <span>
             <strong className="text-obsidian">Privacy-First Try-On:</strong>{" "}
-            Uploaded photographs and live camera frames run 100% locally in your
-            browser using MediaPipe. No personal images are uploaded to or stored
-            on our servers. Preview is a landmark-guided visual fit guide.
+            Uploaded photographs and live camera feeds run 100% locally inside
+            your browser using MediaPipe. No personal photos or video frames are
+            ever uploaded to or stored on our servers.
           </span>
         </p>
       </div>
 
-      {/* RIGHT CATALOG (~42% desktop): Category Selector, Selectable Jewelry Items & Add to Cart */}
-      <div className="min-w-0 space-y-6 rounded-md border border-sand bg-alabaster p-5 sm:p-6 lg:sticky lg:top-28">
-        <div>
-          <p className="text-[16px] font-semibold tracking-[0.18em] text-gold-deep uppercase">
-            1. Select Jewelry Type
+      {/* RIGHT CATALOG PANEL (Desktop prominent panel; also accessible below on mobile for full details & variants) */}
+      <div className="min-w-0 space-y-5 rounded-md border border-sand bg-alabaster p-4 sm:p-6 lg:sticky lg:top-28">
+        <div className="hidden lg:block">
+          <p className="text-xs font-semibold tracking-[0.18em] text-gold-deep uppercase">
+            1. Select Jewelry Category
           </p>
-          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-2">
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
             {VTO_CATEGORIES.map((cat) => {
               const active = activeCategory === cat.id;
               return (
@@ -1016,7 +1597,7 @@ export function TryOnStudio({
                   key={cat.id}
                   type="button"
                   onClick={() => handleCategoryChange(cat.id)}
-                  className={`rounded-md border px-3.5 py-2.5 text-[17px] font-medium tracking-wider uppercase transition-colors ${
+                  className={`rounded-md border px-3.5 py-2.5 text-sm font-medium tracking-wider uppercase transition-colors ${
                     active
                       ? "border-obsidian bg-obsidian text-ivory"
                       : "border-sand bg-ivory text-taupe hover:border-gold hover:text-obsidian"
@@ -1029,11 +1610,11 @@ export function TryOnStudio({
           </div>
         </div>
 
-        <div>
-          <p className="text-[16px] font-semibold tracking-[0.18em] text-gold-deep uppercase">
-            2. Choose Piece to Preview ({categoryProducts.length})
+        <div className="hidden lg:block">
+          <p className="text-xs font-semibold tracking-[0.18em] text-gold-deep uppercase">
+            2. Choose Piece to Equip ({categoryProducts.length})
           </p>
-          <div className="mt-3 grid max-h-80 grid-cols-2 gap-3.5 overflow-y-auto pr-1">
+          <div className="mt-3 grid max-h-88 grid-cols-2 gap-3.5 overflow-y-auto pr-1">
             {categoryProducts.map((product) => {
               const isSelected = product.id === selectedProduct?.id;
               const img =
@@ -1047,7 +1628,7 @@ export function TryOnStudio({
                   onClick={() => handleSelectProduct(product)}
                   className={`flex flex-col overflow-hidden rounded-md border text-left transition-all ${
                     isSelected
-                      ? "border-gold bg-champagne/55 ring-2 ring-gold/35"
+                      ? "border-gold bg-champagne/55 ring-2 ring-gold/40"
                       : "border-sand bg-ivory hover:border-gold/70"
                   }`}
                 >
@@ -1056,15 +1637,20 @@ export function TryOnStudio({
                       src={img}
                       alt={product.name}
                       fill
-                      sizes="200px"
+                      sizes="220px"
                       className="object-cover"
                     />
+                    {isSelected ? (
+                      <span className="absolute top-2 left-2 rounded-full bg-obsidian/90 px-2.5 py-0.5 text-[11px] font-medium tracking-wider text-ivory uppercase">
+                        Equipped
+                      </span>
+                    ) : null}
                   </div>
                   <div className="p-3">
-                    <p className="line-clamp-1 font-serif text-[20px] font-medium text-obsidian">
+                    <p className="line-clamp-2 font-serif text-base leading-snug font-medium text-obsidian">
                       {product.name}
                     </p>
-                    <p className="price-php mt-0.5 text-[18px] font-semibold text-obsidian">
+                    <p className="price-php mt-1 text-sm font-semibold text-obsidian">
                       {formatPhpFromCentavos(product.basePriceCentavos, {
                         trimZeroCentavos: true,
                       })}
@@ -1076,19 +1662,39 @@ export function TryOnStudio({
           </div>
         </div>
 
-        {/* Selected Jewelry Summary & Direct Add to Cart */}
+        {/* Selected Jewelry Details, Variants & Direct Add to Bag */}
         {selectedProduct ? (
-          <div className="space-y-4 border-t border-sand pt-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[15.5px] tracking-[0.16em] text-gold-deep uppercase">
-                  Currently Trying On
+          <div className="space-y-4 lg:border-t lg:border-sand lg:pt-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium tracking-[0.16em] text-gold-deep uppercase">
+                  Currently Equipped
                 </p>
-                <h2 className="mt-1 font-serif text-[30px] font-medium text-obsidian">
+                <h2 className="mt-1 font-serif text-xl leading-snug font-medium text-obsidian sm:text-2xl">
                   {selectedProduct.name}
                 </h2>
+                <p className="mt-1 text-xs text-taupe sm:text-sm">
+                  {selectedProduct.materialSummary} · {selectedProduct.gemstoneSummary}
+                </p>
+                {vtoAssetConfig?.physicalHeightMm ? (
+                  <p className="mt-1.5 inline-flex items-center rounded-full border border-gold/40 bg-champagne/60 px-2.5 py-0.5 text-[11px] font-medium text-obsidian">
+                    True-to-Size Scale · {vtoAssetConfig.physicalHeightMm} mm{" "}
+                    {vtoAssetConfig.earringStyle === "hoop"
+                      ? "outer diameter"
+                      : "drop length"}
+                  </p>
+                ) : vtoAssetConfig?.physicalWidthMm ? (
+                  <p className="mt-1.5 inline-flex items-center rounded-full border border-gold/40 bg-champagne/60 px-2.5 py-0.5 text-[11px] font-medium text-obsidian">
+                    True-to-Size Scale · {vtoAssetConfig.physicalWidthMm} mm{" "}
+                    {vtoAssetConfig.jewelryType === "bracelet"
+                      ? "wrist span"
+                      : vtoAssetConfig.jewelryType === "ring"
+                        ? "band width"
+                        : "drape width"}
+                  </p>
+                ) : null}
               </div>
-              <p className="price-php text-[26px] font-semibold text-obsidian">
+              <p className="price-php shrink-0 text-lg font-semibold text-obsidian sm:text-xl">
                 {formatPhpFromCentavos(
                   selectedVariant?.priceCentavos ??
                     selectedProduct.basePriceCentavos
@@ -1096,21 +1702,26 @@ export function TryOnStudio({
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {selectedProduct.variants.map((variant) => (
-                <button
-                  key={variant.id}
-                  type="button"
-                  onClick={() => setSelectedVariantId(variant.id)}
-                  className={`rounded-md border px-3 py-1.5 text-[17px] ${
-                    variant.id === selectedVariant?.id
-                      ? "border-gold bg-champagne font-medium text-obsidian"
-                      : "border-sand bg-ivory text-taupe hover:text-obsidian"
-                  }`}
-                >
-                  {variant.title}
-                </button>
-              ))}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold tracking-[0.14em] text-obsidian uppercase">
+                Select Variation
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {selectedProduct.variants.map((variant) => (
+                  <button
+                    key={variant.id}
+                    type="button"
+                    onClick={() => setSelectedVariantId(variant.id)}
+                    className={`rounded-md border px-3 py-1.5 text-xs transition-colors sm:text-sm ${
+                      variant.id === selectedVariant?.id
+                        ? "border-gold bg-champagne font-medium text-obsidian"
+                        : "border-sand bg-ivory text-taupe hover:text-obsidian"
+                    }`}
+                  >
+                    {variant.title}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="flex flex-col gap-2.5 pt-1">
@@ -1123,16 +1734,18 @@ export function TryOnStudio({
                     addToCart(selectedProduct, selectedVariant, 1);
                   }
                 }}
-                className="h-12 w-full bg-obsidian text-[17.5px] font-medium tracking-[0.15em] text-ivory uppercase hover:bg-obsidian/90"
+                className="h-12 w-full bg-obsidian text-xs font-medium tracking-[0.15em] text-ivory uppercase hover:bg-obsidian/90 sm:text-sm"
               >
                 <ShoppingBag className="mr-2 size-4" aria-hidden="true" />
-                Add Selected Jewelry to Cart
+                {stock > 0
+                  ? "Add Equipped Piece to Cart"
+                  : "Currently Sold Out"}
               </Button>
 
               <Button
                 asChild
                 variant="outline"
-                className="h-11 w-full border-sand bg-ivory text-[17.5px] text-obsidian hover:bg-champagne"
+                className="h-11 w-full border-sand bg-ivory text-xs text-obsidian hover:bg-champagne sm:text-sm"
               >
                 <Link href={`/products/${selectedProduct.slug}`}>
                   View Full Specifications &amp; Reviews

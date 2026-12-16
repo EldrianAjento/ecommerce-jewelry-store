@@ -17,69 +17,136 @@ const MODEL_URLS = {
   pose: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
 } as const;
 
-let filesetPromise: Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>> | null =
-  null;
+let filesetPromise: Promise<
+  Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>
+> | null = null;
+
+// Singleton caches prevent re-downloading WASM / .task models when switching jewelry or categories.
+const faceCache = new Map<RunningMode, Promise<FaceLandmarker>>();
+const handCache = new Map<RunningMode, Promise<HandLandmarker>>();
+const poseCache = new Map<RunningMode, Promise<PoseLandmarker>>();
 
 async function getVisionFileset() {
   if (!filesetPromise) {
-    filesetPromise = FilesetResolver.forVisionTasks(DEFAULT_WASM_URL);
+    filesetPromise = FilesetResolver.forVisionTasks(DEFAULT_WASM_URL).catch(
+      (err) => {
+        filesetPromise = null;
+        throw err;
+      }
+    );
   }
   return filesetPromise;
 }
 
-export async function createFaceLandmarker(
+export function getFaceLandmarker(
   runningMode: RunningMode
 ): Promise<FaceLandmarker> {
-  const vision = await getVisionFileset();
-  try {
-    return await FaceLandmarker.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: MODEL_URLS.face, delegate: "GPU" },
-      runningMode,
-      numFaces: 1,
-    });
-  } catch {
-    return FaceLandmarker.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: MODEL_URLS.face, delegate: "CPU" },
-      runningMode,
-      numFaces: 1,
-    });
-  }
+  const existing = faceCache.get(runningMode);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    const vision = await getVisionFileset();
+    try {
+      return await FaceLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: MODEL_URLS.face, delegate: "GPU" },
+        runningMode,
+        numFaces: 1,
+        minFaceDetectionConfidence: 0.45,
+        minFacePresenceConfidence: 0.45,
+        minTrackingConfidence: 0.45,
+      });
+    } catch {
+      return FaceLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: MODEL_URLS.face, delegate: "CPU" },
+        runningMode,
+        numFaces: 1,
+        minFaceDetectionConfidence: 0.45,
+        minFacePresenceConfidence: 0.45,
+        minTrackingConfidence: 0.45,
+      });
+    }
+  })().catch((err) => {
+    faceCache.delete(runningMode);
+    throw err;
+  });
+
+  faceCache.set(runningMode, promise);
+  return promise;
 }
 
-export async function createHandLandmarker(
+export function getHandLandmarker(
   runningMode: RunningMode
 ): Promise<HandLandmarker> {
-  const vision = await getVisionFileset();
-  try {
-    return await HandLandmarker.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: MODEL_URLS.hand, delegate: "GPU" },
-      runningMode,
-      numHands: 2,
-    });
-  } catch {
-    return HandLandmarker.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: MODEL_URLS.hand, delegate: "CPU" },
-      runningMode,
-      numHands: 2,
-    });
-  }
+  const existing = handCache.get(runningMode);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    const vision = await getVisionFileset();
+    try {
+      return await HandLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: MODEL_URLS.hand, delegate: "GPU" },
+        runningMode,
+        numHands: 2,
+        minHandDetectionConfidence: 0.45,
+        minHandPresenceConfidence: 0.45,
+        minTrackingConfidence: 0.45,
+      });
+    } catch {
+      return HandLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: MODEL_URLS.hand, delegate: "CPU" },
+        runningMode,
+        numHands: 2,
+        minHandDetectionConfidence: 0.45,
+        minHandPresenceConfidence: 0.45,
+        minTrackingConfidence: 0.45,
+      });
+    }
+  })().catch((err) => {
+    handCache.delete(runningMode);
+    throw err;
+  });
+
+  handCache.set(runningMode, promise);
+  return promise;
 }
 
-export async function createPoseLandmarker(
+export function getPoseLandmarker(
   runningMode: RunningMode
 ): Promise<PoseLandmarker> {
-  const vision = await getVisionFileset();
-  try {
-    return await PoseLandmarker.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: MODEL_URLS.pose, delegate: "GPU" },
-      runningMode,
-      numPoses: 1,
-    });
-  } catch {
-    return PoseLandmarker.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: MODEL_URLS.pose, delegate: "CPU" },
-      runningMode,
-      numPoses: 1,
-    });
-  }
+  const existing = poseCache.get(runningMode);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    const vision = await getVisionFileset();
+    try {
+      return await PoseLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: MODEL_URLS.pose, delegate: "GPU" },
+        runningMode,
+        numPoses: 1,
+        minPoseDetectionConfidence: 0.45,
+        minPosePresenceConfidence: 0.45,
+        minTrackingConfidence: 0.45,
+      });
+    } catch {
+      return PoseLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: MODEL_URLS.pose, delegate: "CPU" },
+        runningMode,
+        numPoses: 1,
+        minPoseDetectionConfidence: 0.45,
+        minPosePresenceConfidence: 0.45,
+        minTrackingConfidence: 0.45,
+      });
+    }
+  })().catch((err) => {
+    poseCache.delete(runningMode);
+    throw err;
+  });
+
+  poseCache.set(runningMode, promise);
+  return promise;
 }
+
+// Backwards-compatible aliases
+export const createFaceLandmarker = getFaceLandmarker;
+export const createHandLandmarker = getHandLandmarker;
+export const createPoseLandmarker = getPoseLandmarker;

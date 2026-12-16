@@ -2,25 +2,26 @@ import { Container } from "@/components/layout/Container";
 
 export const metadata = {
   title: "Terms & Conditions",
-  description: "Terms of sale, PHP pricing, inventory reservation, and warranty policies.",
+  description:
+    "Terms of sale, PHP pricing, inventory reservation, and warranty policies.",
 };
 
 export default function TermsPage() {
   return (
     <div className="atelier-section bg-ivory">
-      <Container className="space-y-8">
+      <Container className="space-y-6 sm:space-y-8">
         <div>
-          <p className="text-[16px] font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-[17px]">
+          <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
             Legal Notice
           </p>
-          <h1 className="mt-2 font-display text-[50px] leading-[1.1] font-medium text-obsidian sm:text-[60px]">
+          <h1 className="mt-1.5 font-display text-fluid-h1 font-medium text-obsidian">
             Terms &amp; Conditions
           </h1>
         </div>
 
-        <div className="space-y-6 rounded-md border border-sand bg-alabaster p-6 text-[19px] leading-relaxed text-taupe sm:p-8 sm:text-[20px]">
+        <div className="space-y-6 rounded-md border border-sand bg-alabaster p-5 text-sm leading-relaxed text-taupe sm:p-8 sm:text-base">
           <section className="space-y-2">
-            <h2 className="font-serif text-[32px] font-medium text-obsidian">
+            <h2 className="font-serif text-fluid-h3 font-medium text-obsidian">
               1. Pricing &amp; VAT (Philippine Peso)
             </h2>
             <p>
@@ -31,7 +32,7 @@ export default function TermsPage() {
             </p>
           </section>
           <section className="space-y-2">
-            <h2 className="font-serif text-[32px] font-medium text-obsidian">
+            <h2 className="font-serif text-fluid-h3 font-medium text-obsidian">
               2. Inventory Reservation
             </h2>
             <p>
@@ -41,7 +42,7 @@ export default function TermsPage() {
             </p>
           </section>
           <section className="space-y-2">
-            <h2 className="font-serif text-[32px] font-medium text-obsidian">
+            <h2 className="font-serif text-fluid-h3 font-medium text-obsidian">
               3. Virtual Try-On Disclaimer
             </h2>
             <p>

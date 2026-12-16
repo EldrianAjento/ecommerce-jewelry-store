@@ -17,55 +17,59 @@ export default async function AdminOrdersPage() {
   const orders = (data as unknown as Array<Record<string, unknown>>) ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
-        <h1 className="font-display text-[46px] leading-[1.12] font-medium text-obsidian sm:text-[52px]">
+        <h1 className="font-display text-fluid-h1 font-medium text-obsidian">
           Order Fulfillment &amp; Shipping
         </h1>
-        <p className="mt-2 text-[19px] text-taupe">
-          Update order stages and courier tracking numbers; PayMongo payment confirmation stays webhook-authoritative.
+        <p className="mt-1.5 text-sm text-taupe sm:text-base">
+          Update order stages and courier tracking numbers; PayMongo payment
+          confirmation stays webhook-authoritative.
         </p>
       </div>
 
       <div className="overflow-x-auto rounded-md border border-sand bg-alabaster">
-        <table className="w-full min-w-[780px] text-left text-[18px]">
-          <thead className="border-b border-sand bg-champagne/60 text-[16px] tracking-[0.14em] text-obsidian uppercase">
+        <table className="w-full min-w-[700px] text-left text-sm sm:text-base">
+          <thead className="border-b border-sand bg-champagne/60 text-xs tracking-[0.14em] text-obsidian uppercase">
             <tr>
-              <th className="px-5 py-4">Order</th>
-              <th className="px-5 py-4">Payment</th>
-              <th className="px-5 py-4">Total (PHP)</th>
-              <th className="px-5 py-4">Fulfillment Update</th>
+              <th className="px-4 py-3.5 sm:px-5 sm:py-4">Order</th>
+              <th className="px-4 py-3.5 sm:px-5 sm:py-4">Payment</th>
+              <th className="px-4 py-3.5 sm:px-5 sm:py-4">Total (PHP)</th>
+              <th className="px-4 py-3.5 sm:px-5 sm:py-4">Fulfillment Update</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-sand/70">
             {orders.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-5 py-10 text-center text-[19px] text-taupe">
+                <td
+                  colSpan={4}
+                  className="px-5 py-10 text-center text-sm text-taupe sm:text-base"
+                >
                   No orders found yet.
                 </td>
               </tr>
             ) : (
               orders.map((order) => (
                 <tr key={String(order.id)}>
-                  <td className="px-5 py-4 font-mono text-[17.5px] font-semibold text-obsidian">
+                  <td className="px-4 py-3.5 font-mono text-xs font-semibold text-obsidian sm:px-5 sm:py-4 sm:text-sm">
                     {String(order.order_number)}
                   </td>
-                  <td className="px-5 py-4 text-[17px] text-taupe uppercase">
+                  <td className="px-4 py-3.5 text-xs text-taupe uppercase sm:px-5 sm:py-4 sm:text-sm">
                     {String(order.payment_status)}
                   </td>
-                  <td className="price-php px-5 py-4 font-semibold text-obsidian">
+                  <td className="price-php px-4 py-3.5 font-semibold text-obsidian sm:px-5 sm:py-4">
                     {formatPhpFromCentavos(Number(order.total_centavos))}
                   </td>
-                  <td className="px-5 py-4">
+                  <td className="px-4 py-3.5 sm:px-5 sm:py-4">
                     <form
                       action={updateOrderStatusAction}
-                      className="flex flex-wrap items-center gap-2.5"
+                      className="flex flex-wrap items-center gap-2"
                     >
                       <input type="hidden" name="orderId" value={String(order.id)} />
                       <select
                         name="status"
                         defaultValue={String(order.status)}
-                        className="h-10 rounded-md border border-sand bg-ivory px-3 text-[17.5px] text-obsidian"
+                        className="h-9 rounded-md border border-sand bg-ivory px-2.5 text-xs text-obsidian sm:h-10 sm:text-sm"
                       >
                         <option value="pending_payment">Pending Payment</option>
                         <option value="paid">Paid</option>
@@ -79,15 +83,19 @@ export default async function AdminOrdersPage() {
                         name="courierName"
                         defaultValue={String(order.courier_name ?? "")}
                         placeholder="Courier (LBC/Lalamove)"
-                        className="h-10 w-44 border-sand bg-ivory text-[17.5px] md:text-[17.5px]"
+                        className="h-9 w-36 border-sand bg-ivory text-xs sm:h-10 sm:w-40 sm:text-sm"
                       />
                       <Input
                         name="trackingNumber"
                         defaultValue={String(order.tracking_number ?? "")}
                         placeholder="Tracking #"
-                        className="h-10 w-44 border-sand bg-ivory text-[17.5px] md:text-[17.5px]"
+                        className="h-9 w-36 border-sand bg-ivory text-xs sm:h-10 sm:w-40 sm:text-sm"
                       />
-                      <Button type="submit" size="sm" className="h-10 bg-obsidian px-4 text-ivory">
+                      <Button
+                        type="submit"
+                        size="sm"
+                        className="h-9 bg-obsidian px-3.5 text-ivory sm:h-10"
+                      >
                         Save
                       </Button>
                     </form>

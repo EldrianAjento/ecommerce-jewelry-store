@@ -23,16 +23,16 @@ export default async function CategoryDetailPage({ params }: CategoryPageProps) 
   if (!category) notFound();
 
   return (
-    <div className="bg-ivory py-12 sm:py-16">
+    <div className="bg-ivory py-8 sm:py-12 lg:py-14">
       <Container>
-        <div className="mb-8 max-w-3xl sm:mb-10">
-          <p className="text-[16px] font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-[17px]">
+        <div className="mb-6 max-w-3xl sm:mb-9">
+          <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
             Category
           </p>
-          <h1 className="mt-2 font-display text-[50px] leading-[1.1] font-medium text-obsidian sm:text-[60px]">
+          <h1 className="mt-1.5 font-display text-fluid-h1 font-medium text-obsidian">
             {category.name}
           </h1>
-          <p className="mt-3 text-[19px] leading-relaxed text-taupe sm:text-[20px]">
+          <p className="mt-2.5 text-sm leading-relaxed text-taupe sm:text-base">
             {category.description}
           </p>
         </div>

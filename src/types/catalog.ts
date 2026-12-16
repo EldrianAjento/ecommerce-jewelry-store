@@ -61,14 +61,29 @@ export interface CatalogVtoConfig {
   secondaryAssetUrl?: string | null;
   anchorX: number;
   anchorY: number;
+  referenceWidthPx?: number;
+  referenceHeightPx?: number;
   defaultScale: number;
   physicalWidthMm: number;
+  physicalHeightMm?: number;
   rotationOffsetDeg: number;
   offsetXNorm: number;
   offsetYNorm: number;
   bilateralMode?: "pair_mirrored" | "pair_distinct" | "single";
+  earringStyle?: "stud" | "hoop" | "drop";
   necklaceDropRatio?: number;
   defaultFinger?: "ring" | "index" | "middle" | "pinky";
+  wrapShading?: boolean;
+  materialType?:
+    | "yellow-gold"
+    | "champagne-gold"
+    | "rose-gold"
+    | "platinum"
+    | "pearl-gold";
+  archFactor?: number;
+  wrapStrength?: number;
+  centerRigidSpan?: number;
+  raisedSetting?: boolean;
 }
 
 export interface CatalogReview {

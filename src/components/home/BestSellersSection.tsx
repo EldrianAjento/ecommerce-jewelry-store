@@ -33,12 +33,12 @@ export function BestSellersSection({ products }: BestSellersSectionProps) {
   }, [products, selectedCategory, sort]);
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col justify-between gap-4 border-b border-sand pb-5 lg:flex-row lg:items-center">
+    <div className="space-y-6 sm:space-y-8">
+      <div className="flex flex-col justify-between gap-3.5 border-b border-sand pb-4 sm:gap-4 sm:pb-5 lg:flex-row lg:items-center">
         <div
           role="tablist"
           aria-label="Filter bestsellers by category"
-          className="flex flex-wrap gap-2"
+          className="no-scrollbar flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:pb-0"
         >
           {CATEGORY_TABS.map((tab) => {
             const active = selectedCategory === tab.slug;
@@ -49,7 +49,7 @@ export function BestSellersSection({ products }: BestSellersSectionProps) {
                 type="button"
                 aria-selected={active}
                 onClick={() => setSelectedCategory(tab.slug)}
-                className={`rounded-full border px-4 py-2 text-[16px] font-medium tracking-[0.13em] uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:px-5 sm:text-[17px] ${
+                className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium tracking-[0.12em] uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:px-4 sm:text-sm ${
                   active
                     ? "border-obsidian bg-obsidian text-ivory"
                     : "border-sand bg-alabaster text-taupe hover:border-gold hover:text-obsidian"
@@ -61,10 +61,10 @@ export function BestSellersSection({ products }: BestSellersSectionProps) {
           })}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <label
             htmlFor="bestseller-sort"
-            className="text-xs font-medium tracking-[0.14em] text-taupe uppercase sm:text-sm"
+            className="text-xs font-medium tracking-[0.14em] text-taupe uppercase"
           >
             Sort
           </label>
@@ -72,7 +72,7 @@ export function BestSellersSection({ products }: BestSellersSectionProps) {
             id="bestseller-sort"
             value={sort}
             onChange={(e) => setSort(e.target.value as CatalogSortOption)}
-            className="h-11 rounded-md border border-sand bg-alabaster px-4 text-sm font-medium text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            className="h-10 flex-1 rounded-md border border-sand bg-alabaster px-3 text-sm font-medium text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:h-11 sm:flex-initial sm:px-4"
           >
             <option value="best-selling">Best Selling</option>
             <option value="most-popular">Most Popular</option>
@@ -84,7 +84,7 @@ export function BestSellersSection({ products }: BestSellersSectionProps) {
       </div>
 
       {displayed.length === 0 ? (
-        <div className="rounded-md border border-sand bg-champagne/40 p-10 text-center">
+        <div className="rounded-md border border-sand bg-champagne/40 p-8 text-center sm:p-10">
           <p className="font-serif text-xl text-obsidian">
             No bestsellers in this category yet.
           </p>
@@ -98,19 +98,19 @@ export function BestSellersSection({ products }: BestSellersSectionProps) {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 min-[480px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 lg:gap-7">
+        <div className="grid grid-cols-2 gap-2.5 min-[375px]:gap-3.5 sm:gap-5 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
           {displayed.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>
       )}
 
-      <div className="flex justify-center pt-2">
+      <div className="flex justify-center pt-1 sm:pt-2">
         <Button
           asChild
           variant="outline"
           size="lg"
-          className="h-12 border-obsidian/30 bg-alabaster px-8 text-[17px] font-medium tracking-[0.15em] text-obsidian uppercase hover:border-gold hover:bg-champagne"
+          className="w-full border-obsidian/30 bg-alabaster text-xs font-medium tracking-[0.15em] text-obsidian uppercase hover:border-gold hover:bg-champagne sm:w-auto sm:text-sm"
         >
           <Link href="/best-sellers">
             View All Best Sellers

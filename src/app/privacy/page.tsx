@@ -2,25 +2,26 @@ import { Container } from "@/components/layout/Container";
 
 export const metadata = {
   title: "Privacy Policy (RA 10173)",
-  description: "How Aurelia Atelier protects customer data, payment security, and Virtual Try-On camera privacy.",
+  description:
+    "How Aurelia Atelier protects customer data, payment security, and Virtual Try-On camera privacy.",
 };
 
 export default function PrivacyPage() {
   return (
     <div className="atelier-section bg-ivory">
-      <Container className="space-y-8">
+      <Container className="space-y-6 sm:space-y-8">
         <div>
-          <p className="text-[16px] font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-[17px]">
+          <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
             Data Privacy Act (RA 10173)
           </p>
-          <h1 className="mt-2 font-display text-[50px] leading-[1.1] font-medium text-obsidian sm:text-[60px]">
+          <h1 className="mt-1.5 font-display text-fluid-h1 font-medium text-obsidian">
             Privacy Policy
           </h1>
         </div>
 
-        <div className="space-y-6 rounded-md border border-sand bg-alabaster p-6 text-[19px] leading-relaxed text-taupe sm:p-8 sm:text-[20px]">
+        <div className="space-y-6 rounded-md border border-sand bg-alabaster p-5 text-sm leading-relaxed text-taupe sm:p-8 sm:text-base">
           <section className="space-y-2">
-            <h2 className="font-serif text-[32px] font-medium text-obsidian">
+            <h2 className="font-serif text-fluid-h3 font-medium text-obsidian">
               1. Virtual Try-On Camera &amp; Photo Privacy
             </h2>
             <p>
@@ -33,7 +34,7 @@ export default function PrivacyPage() {
             </p>
           </section>
           <section className="space-y-2">
-            <h2 className="font-serif text-[32px] font-medium text-obsidian">
+            <h2 className="font-serif text-fluid-h3 font-medium text-obsidian">
               2. Payment Security (Zero Card Storage)
             </h2>
             <p>
@@ -43,7 +44,7 @@ export default function PrivacyPage() {
             </p>
           </section>
           <section className="space-y-2">
-            <h2 className="font-serif text-[32px] font-medium text-obsidian">
+            <h2 className="font-serif text-fluid-h3 font-medium text-obsidian">
               3. Your Data Rights
             </h2>
             <p>

@@ -18,7 +18,7 @@ export function NewsletterForm() {
   );
 
   return (
-    <form action={formAction} className="mx-auto mt-9 max-w-2xl">
+    <form action={formAction} className="mx-auto mt-7 max-w-2xl sm:mt-9">
       <div className="flex flex-col gap-3 sm:flex-row">
         <label htmlFor="newsletter-email" className="sr-only">
           Email address
@@ -29,12 +29,12 @@ export function NewsletterForm() {
           type="email"
           required
           placeholder="Enter your email for private previews"
-          className="h-12 flex-1 border-sand bg-alabaster px-4 text-[19px] text-obsidian placeholder:text-taupe md:text-[19px] focus-visible:ring-gold sm:h-[52px]"
+          className="h-11 flex-1 border-sand bg-alabaster px-4 text-sm text-obsidian placeholder:text-taupe focus-visible:ring-gold sm:h-[52px] sm:text-base"
         />
         <Button
           type="submit"
           disabled={pending}
-          className="h-12 bg-obsidian px-8 text-[17px] font-medium tracking-[0.15em] text-ivory uppercase hover:bg-obsidian/90 sm:h-[52px]"
+          className="h-11 w-full bg-obsidian px-7 text-xs font-medium tracking-[0.15em] text-ivory uppercase hover:bg-obsidian/90 sm:h-[52px] sm:w-auto sm:text-sm"
         >
           {pending ? "Joining..." : "Subscribe"}
           <ArrowRight className="ml-2 size-4" aria-hidden="true" />
@@ -44,7 +44,7 @@ export function NewsletterForm() {
       {state.status === "success" ? (
         <p
           role="status"
-          className="mt-3 inline-flex items-center gap-2 text-[17px] font-medium text-emerald"
+          className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-emerald"
         >
           <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
           {state.message}
@@ -52,7 +52,7 @@ export function NewsletterForm() {
       ) : null}
 
       {state.status === "error" ? (
-        <p role="alert" className="mt-3 text-[17px] font-medium text-burgundy">
+        <p role="alert" className="mt-3 text-sm font-medium text-burgundy">
           {state.message}
         </p>
       ) : null}

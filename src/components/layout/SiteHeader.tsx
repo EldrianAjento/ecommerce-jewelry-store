@@ -17,24 +17,30 @@ const PRIMARY_NAV_ITEMS = [
 
 export async function SiteHeader() {
   const profile = await getCurrentProfile();
+  const isAuthenticated = Boolean(profile);
+  const isAdmin = profile?.role === "admin";
 
   return (
     <header className="sticky top-0 z-50 border-b border-sand/80 bg-ivory/95 backdrop-blur-md">
-      <Container className="relative flex h-[86px] items-center justify-between gap-4 lg:h-[96px] lg:gap-8">
-        <div className="flex shrink-0 items-center gap-3 sm:gap-4">
-          <MobileNavMenu items={PRIMARY_NAV_ITEMS} />
+      <Container className="relative flex h-16 items-center justify-between gap-2 sm:h-[76px] sm:gap-4 lg:h-[88px] lg:gap-6">
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5 min-[375px]:gap-2.5 sm:gap-3.5">
+          <MobileNavMenu
+            items={PRIMARY_NAV_ITEMS}
+            isAuthenticated={isAuthenticated}
+            isAdmin={isAdmin}
+          />
           <Link
             href="/"
-            className="group inline-flex items-center gap-3.5 rounded-sm py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            className="group inline-flex min-w-0 items-center gap-2 rounded-sm py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:gap-3"
           >
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full border border-gold/60 bg-champagne text-gold-deep transition-colors group-hover:border-gold group-hover:bg-ivory sm:size-12">
-              <Gem className="size-6" aria-hidden="true" />
+            <span className="hidden size-9 shrink-0 items-center justify-center rounded-full border border-gold/60 bg-champagne text-gold-deep transition-colors group-hover:border-gold group-hover:bg-ivory min-[375px]:flex sm:size-11">
+              <Gem className="size-4.5 sm:size-5.5" aria-hidden="true" />
             </span>
             <span className="flex flex-col leading-none">
-              <span className="font-serif text-[30px] font-medium tracking-[0.14em] text-obsidian sm:text-[36px]">
+              <span className="font-serif text-[20px] font-medium tracking-[0.13em] text-obsidian min-[375px]:text-[22px] sm:text-[28px] lg:text-[34px]">
                 AURELIA
               </span>
-              <span className="mt-1 text-[12px] tracking-[0.22em] text-taupe uppercase sm:text-[13.5px]">
+              <span className="mt-0.5 text-[9.5px] tracking-[0.2em] text-taupe uppercase sm:mt-1 sm:text-[11px] lg:text-[12.5px]">
                 Manila Atelier
               </span>
             </span>
@@ -43,16 +49,19 @@ export async function SiteHeader() {
 
         <nav
           aria-label="Primary navigation"
-          className="hidden flex-1 items-center justify-center gap-4 whitespace-nowrap xl:flex min-[1440px]:gap-7 2xl:gap-10"
+          className="hidden flex-1 items-center justify-center gap-3 whitespace-nowrap xl:flex min-[1366px]:gap-5 min-[1440px]:gap-7 2xl:gap-9"
         >
           {PRIMARY_NAV_ITEMS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="inline-flex items-center gap-1.5 rounded-sm px-2 py-2.5 text-[15px] font-medium tracking-[0.07em] text-obsidian/85 uppercase transition-colors hover:text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold min-[1440px]:text-[16.5px] min-[1440px]:tracking-[0.08em] 2xl:text-[18px]"
+              className="inline-flex items-center gap-1.5 rounded-sm px-1.5 py-2 text-[13px] font-medium tracking-[0.07em] text-obsidian/85 uppercase transition-colors hover:text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold min-[1366px]:px-2 min-[1366px]:text-[14px] min-[1440px]:text-[15px] 2xl:text-[16px]"
             >
               {item.href === "/try-on" ? (
-                <Sparkles className="size-4.5 shrink-0 text-gold-deep" aria-hidden="true" />
+                <Sparkles
+                  className="size-4 shrink-0 text-gold-deep"
+                  aria-hidden="true"
+                />
               ) : null}
               {item.label}
             </Link>
@@ -61,8 +70,8 @@ export async function SiteHeader() {
 
         <div className="shrink-0">
           <HeaderActions
-            isAuthenticated={Boolean(profile)}
-            isAdmin={profile?.role === "admin"}
+            isAuthenticated={isAuthenticated}
+            isAdmin={isAdmin}
           />
         </div>
       </Container>

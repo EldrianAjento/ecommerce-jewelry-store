@@ -33,10 +33,10 @@ interface CheckoutClientViewProps {
 }
 
 const FIELD_LABEL_CLASS =
-  "text-[18px] leading-snug font-medium text-obsidian sm:text-[19px]";
+  "text-sm leading-snug font-medium text-obsidian sm:text-base";
 
 const FIELD_INPUT_CLASS =
-  "h-12 w-full rounded-md border-sand bg-ivory px-4 text-[19px] text-obsidian placeholder:text-taupe/75 md:text-[19px] focus-visible:border-gold focus-visible:ring-gold/40";
+  "h-11 w-full min-w-0 rounded-md border-sand bg-ivory px-3.5 text-sm text-obsidian placeholder:text-taupe/75 sm:h-12 sm:px-4 sm:text-base focus-visible:border-gold focus-visible:ring-gold/40";
 
 export function CheckoutClientView({
   shippingZones,
@@ -155,17 +155,17 @@ export function CheckoutClientView({
 
   if (items.length === 0) {
     return (
-      <div className="rounded-md border border-sand bg-alabaster px-6 py-16 text-center">
-        <p className="font-serif text-2xl text-obsidian">
+      <div className="rounded-md border border-sand bg-alabaster px-5 py-14 text-center sm:px-6 sm:py-16">
+        <p className="font-serif text-fluid-h2 text-obsidian">
           Your shopping bag is empty
         </p>
-        <p className="mt-2.5 text-[18px] leading-relaxed text-taupe">
+        <p className="mt-2 text-sm leading-relaxed text-taupe sm:text-base">
           Add fine jewelry to your bag before proceeding to PayMongo checkout.
         </p>
         <Button
           asChild
           size="lg"
-          className="mt-6 h-11 bg-obsidian px-6 text-[17px] tracking-[0.16em] text-ivory uppercase hover:bg-obsidian/90"
+          className="mt-6 w-full bg-obsidian px-6 text-xs tracking-[0.16em] text-ivory uppercase hover:bg-obsidian/90 sm:w-auto sm:text-sm"
         >
           <Link href="/shop">Return to Shop</Link>
         </Button>
@@ -176,30 +176,30 @@ export function CheckoutClientView({
   return (
     <form
       onSubmit={handleCheckoutSubmit}
-      className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,58%)_minmax(0,42%)] md:gap-6 lg:grid-cols-[minmax(0,61%)_minmax(0,39%)] lg:gap-7"
+      className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,58%)_minmax(0,42%)] lg:grid-cols-[minmax(0,61%)_minmax(0,39%)] lg:gap-7"
     >
-      {/* Left Column (~61% desktop / ~58% tablet): Shipping Information & Payment Channels */}
-      <div className="min-w-0 space-y-6 lg:space-y-7">
+      {/* Left Column (~61% desktop / ~58% tablet; first on mobile): Shipping & Payment */}
+      <div className="min-w-0 space-y-5 sm:space-y-6">
         <section
           aria-labelledby="checkout-shipping-heading"
-          className="space-y-6 rounded-md border border-sand bg-alabaster p-5 sm:p-6 lg:p-8"
+          className="space-y-5 rounded-md border border-sand bg-alabaster p-4 sm:p-6 lg:p-8"
         >
-          <div className="border-b border-sand/80 pb-4">
+          <div className="border-b border-sand/80 pb-3.5 sm:pb-4">
             <h2
               id="checkout-shipping-heading"
-              className="font-serif text-[30px] leading-snug font-medium text-obsidian sm:text-[36px]"
+              className="font-serif text-fluid-h3 font-medium text-obsidian"
             >
               1. Contact &amp; Philippine Shipping Address
             </h2>
-            <p className="mt-1.5 text-[18px] leading-relaxed text-taupe">
+            <p className="mt-1 text-xs leading-relaxed text-taupe sm:text-sm">
               All orders require a recipient signature and valid ID upon insured
               courier handoff.
             </p>
           </div>
 
-          <div className="space-y-5">
+          <div className="space-y-4 sm:space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="chk-name" className={FIELD_LABEL_CLASS}>
                   Recipient Full Name
                 </Label>
@@ -213,7 +213,7 @@ export function CheckoutClientView({
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="chk-email" className={FIELD_LABEL_CLASS}>
                   Email Address
                 </Label>
@@ -230,7 +230,7 @@ export function CheckoutClientView({
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="chk-phone" className={FIELD_LABEL_CLASS}>
                   Philippine Mobile Number
                 </Label>
@@ -244,7 +244,7 @@ export function CheckoutClientView({
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="chk-zone" className={FIELD_LABEL_CLASS}>
                   Shipping Region / Method
                 </Label>
@@ -252,7 +252,7 @@ export function CheckoutClientView({
                   id="chk-zone"
                   value={zoneCode}
                   onChange={(e) => setZoneCode(e.target.value)}
-                  className="h-12 w-full min-w-0 rounded-md border border-sand bg-ivory px-4 text-[19px] text-obsidian shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-gold focus-visible:ring-[3px] focus-visible:ring-gold/40"
+                  className="h-11 w-full min-w-0 rounded-md border border-sand bg-ivory px-3.5 text-sm text-obsidian shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-gold focus-visible:ring-[3px] focus-visible:ring-gold/40 sm:h-12 sm:px-4 sm:text-base"
                 >
                   {shippingZones.map((zone) => (
                     <option key={zone.code} value={zone.code}>
@@ -265,7 +265,7 @@ export function CheckoutClientView({
             </div>
 
             {/* Full-width Street Address */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="chk-street1" className={FIELD_LABEL_CLASS}>
                 Street Address / House or Building
               </Label>
@@ -279,7 +279,7 @@ export function CheckoutClientView({
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="chk-street2" className={FIELD_LABEL_CLASS}>
                   Subdivision / Landmark (Optional)
                 </Label>
@@ -291,7 +291,7 @@ export function CheckoutClientView({
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="chk-barangay" className={FIELD_LABEL_CLASS}>
                   Barangay
                 </Label>
@@ -306,7 +306,7 @@ export function CheckoutClientView({
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="chk-city" className={FIELD_LABEL_CLASS}>
                   City / Municipality
                 </Label>
@@ -319,7 +319,7 @@ export function CheckoutClientView({
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="chk-province" className={FIELD_LABEL_CLASS}>
                   Province
                 </Label>
@@ -332,7 +332,7 @@ export function CheckoutClientView({
                 />
               </div>
 
-              <div className="space-y-2 sm:col-span-2 lg:col-span-1">
+              <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
                 <Label htmlFor="chk-postal" className={FIELD_LABEL_CLASS}>
                   4-Digit Postal Code
                 </Label>
@@ -354,7 +354,7 @@ export function CheckoutClientView({
             />
 
             {/* Full-width Delivery / Gift Notes */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="chk-notes" className={FIELD_LABEL_CLASS}>
                 Delivery / Gift Notes (Optional)
               </Label>
@@ -363,7 +363,7 @@ export function CheckoutClientView({
                 name="customerNotes"
                 rows={3}
                 placeholder="Complimentary handwritten gift card message or condo lobby instructions..."
-                className="min-h-28 w-full rounded-md border-sand bg-ivory px-4 py-3 text-base leading-relaxed text-obsidian placeholder:text-taupe/75 md:text-base focus-visible:border-gold focus-visible:ring-gold/40"
+                className="min-h-24 w-full rounded-md border-sand bg-ivory px-3.5 py-2.5 text-sm leading-relaxed text-obsidian placeholder:text-taupe/75 focus-visible:border-gold focus-visible:ring-gold/40 sm:px-4 sm:py-3 sm:text-base"
               />
             </div>
           </div>
@@ -372,38 +372,38 @@ export function CheckoutClientView({
         {/* Payment Methods Preview (PayMongo Hosted Checkout) */}
         <section
           aria-labelledby="checkout-payment-heading"
-          className="space-y-5 rounded-md border border-sand bg-alabaster p-5 sm:p-6 lg:p-8"
+          className="space-y-4 rounded-md border border-sand bg-alabaster p-4 sm:space-y-5 sm:p-6 lg:p-8"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sand/80 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-sand/80 pb-3.5 sm:pb-4">
             <h2
               id="checkout-payment-heading"
-              className="font-serif text-[30px] leading-snug font-medium text-obsidian sm:text-[36px]"
+              className="font-serif text-fluid-h3 font-medium text-obsidian"
             >
               2. PayMongo Secured Payment Channels
             </h2>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald/25 bg-emerald/5 px-3.5 py-1 text-[16.5px] font-medium text-emerald">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald/25 bg-emerald/5 px-3 py-1 text-xs font-medium text-emerald">
               <Lock className="size-3.5" aria-hidden="true" />
               PCI-DSS SAQ-A
             </span>
           </div>
 
-          <p className="text-[18px] leading-relaxed text-taupe">
+          <p className="text-xs leading-relaxed text-taupe sm:text-sm">
             You will be redirected to PayMongo&apos;s encrypted hosted checkout
             to select your preferred Philippine payment channel. Aurelia Atelier
             never collects or stores payment card numbers or e-wallet PINs.
           </p>
 
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {payMongoChannels.map((ch) => (
               <div
                 key={ch.id}
-                className={`rounded-md border p-4 transition-colors ${
+                className={`rounded-md border p-3.5 transition-colors sm:p-4 ${
                   ch.eligible
                     ? "border-sand bg-ivory"
                     : "border-sand/70 bg-champagne/35 opacity-70"
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 text-[19px] font-medium text-obsidian">
+                <div className="flex items-center justify-between gap-2 text-sm font-medium text-obsidian sm:text-base">
                   <span className="inline-flex items-center gap-2">
                     <CreditCard
                       className="size-4 shrink-0 text-gold-deep"
@@ -418,7 +418,7 @@ export function CheckoutClientView({
                     />
                   ) : null}
                 </div>
-                <p className="mt-1.5 text-[17.5px] leading-relaxed text-taupe">
+                <p className="mt-1 text-xs leading-relaxed text-taupe sm:text-sm">
                   {ch.eligible ? ch.description : ch.reason}
                 </p>
               </div>
@@ -427,30 +427,30 @@ export function CheckoutClientView({
         </section>
       </div>
 
-      {/* Right Column (~39% desktop / ~42% tablet): Sticky Authoritative Order Summary */}
+      {/* Right Column (~39% desktop / ~42% tablet; below form on mobile): Sticky Summary */}
       <aside
         aria-labelledby="checkout-summary-heading"
-        className="min-w-0 space-y-5 rounded-md border border-sand bg-alabaster p-5 sm:p-6 lg:sticky lg:top-28 lg:p-7"
+        className="min-w-0 space-y-4 rounded-md border border-sand bg-alabaster p-4 sm:space-y-5 sm:p-6 lg:sticky lg:top-28 lg:p-7"
       >
-        <div className="flex items-baseline justify-between gap-2 border-b border-sand/80 pb-4">
+        <div className="flex items-baseline justify-between gap-2 border-b border-sand/80 pb-3.5 sm:pb-4">
           <h2
             id="checkout-summary-heading"
-            className="font-serif text-[30px] leading-snug font-medium text-obsidian sm:text-[36px]"
+            className="font-serif text-fluid-h3 font-medium text-obsidian"
           >
             Order Summary
           </h2>
-          <span className="text-[17.5px] font-medium text-taupe">
+          <span className="text-xs font-medium text-taupe sm:text-sm">
             {totalItemCount} {totalItemCount === 1 ? "item" : "items"}
           </span>
         </div>
 
-        <ul className="max-h-96 divide-y divide-sand/75 overflow-y-auto pr-1">
+        <ul className="max-h-80 divide-y divide-sand/75 overflow-y-auto pr-1 sm:max-h-96">
           {items.map((item) => (
             <li
               key={item.variantId}
-              className="flex items-start gap-4 py-4 first:pt-0 last:pb-0"
+              className="flex items-start gap-3 py-3.5 first:pt-0 last:pb-0 sm:gap-4 sm:py-4"
             >
-              <div className="relative size-[76px] shrink-0 overflow-hidden rounded-md border border-sand bg-champagne/40 sm:size-20">
+              <div className="relative size-16 shrink-0 overflow-hidden rounded-md border border-sand bg-champagne/40 sm:size-20">
                 <Image
                   src={item.imageUrl}
                   alt={item.productName}
@@ -460,19 +460,19 @@ export function CheckoutClientView({
                 />
               </div>
 
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="line-clamp-2 font-serif text-[20px] leading-snug font-medium text-obsidian sm:text-[22px]">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="line-clamp-2 font-serif text-base leading-snug font-medium text-obsidian sm:text-lg">
                   {item.productName}
                 </p>
-                <p className="text-[17px] leading-snug text-taupe">
+                <p className="truncate text-xs leading-snug text-taupe sm:text-sm">
                   {item.variantTitle}
                 </p>
-                <p className="text-[16.5px] font-medium text-taupe">
+                <p className="text-xs font-medium text-taupe">
                   Qty {item.quantity}
                 </p>
               </div>
 
-              <p className="price-php shrink-0 pt-0.5 text-[19px] font-semibold text-obsidian sm:text-[20px]">
+              <p className="price-php shrink-0 pt-0.5 text-sm font-semibold text-obsidian sm:text-base">
                 {formatPhpFromCentavos(item.unitPriceCentavos * item.quantity)}
               </p>
             </li>
@@ -481,16 +481,16 @@ export function CheckoutClientView({
 
         <Separator className="bg-sand" />
 
-        <dl className="space-y-3 text-[19px]">
-          <div className="flex items-center justify-between gap-4 text-taupe">
+        <dl className="space-y-2.5 text-sm sm:space-y-3 sm:text-base">
+          <div className="flex items-center justify-between gap-3 text-taupe">
             <dt>Subtotal</dt>
             <dd className="price-php font-medium text-obsidian">
               {formatPhpFromCentavos(totals.subtotalCentavos)}
             </dd>
           </div>
 
-          <div className="flex items-center justify-between gap-4 text-taupe">
-            <dt className="inline-flex items-center gap-2">
+          <div className="flex items-center justify-between gap-3 text-taupe">
+            <dt className="inline-flex items-center gap-1.5">
               <Truck
                 className="size-4 shrink-0 text-gold-deep"
                 aria-hidden="true"
@@ -511,7 +511,7 @@ export function CheckoutClientView({
           </div>
 
           {totals.discountCentavos > 0 ? (
-            <div className="flex items-center justify-between gap-4 text-emerald">
+            <div className="flex items-center justify-between gap-3 text-emerald">
               <dt>Privilege ({appliedCouponCode})</dt>
               <dd className="price-php font-medium">
                 -{formatPhpFromCentavos(totals.discountCentavos)}
@@ -519,14 +519,14 @@ export function CheckoutClientView({
             </div>
           ) : null}
 
-          <div className="flex items-center justify-between gap-4 border-t border-sand/60 pt-3 text-[17.5px] text-taupe">
+          <div className="flex items-center justify-between gap-3 border-t border-sand/60 pt-2.5 text-xs text-taupe sm:text-sm">
             <dt>Included 12% VAT</dt>
             <dd className="price-php">
               {formatPhpFromCentavos(totals.vatIncludedCentavos)}
             </dd>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-md border border-sand bg-champagne/55 px-4 py-3.5 text-[22px] font-semibold text-obsidian sm:text-[24px]">
+          <div className="flex items-center justify-between gap-3 rounded-md border border-sand bg-champagne/55 px-3.5 py-3 text-base font-semibold text-obsidian sm:px-4 sm:py-3.5 sm:text-lg">
             <dt>Total Due (PHP)</dt>
             <dd className="price-php">
               {formatPhpFromCentavos(totals.totalCentavos)}
@@ -537,7 +537,7 @@ export function CheckoutClientView({
         {errorMessage ? (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-md border border-burgundy/40 bg-burgundy/5 p-4 text-[18px] leading-relaxed text-burgundy"
+            className="flex items-start gap-2 rounded-md border border-burgundy/40 bg-burgundy/5 p-3.5 text-xs leading-relaxed text-burgundy sm:text-sm"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>{errorMessage}</span>
@@ -548,19 +548,19 @@ export function CheckoutClientView({
           type="submit"
           size="lg"
           disabled={submitting}
-          className="h-[52px] w-full bg-obsidian px-6 text-[17.5px] font-medium tracking-[0.14em] text-ivory uppercase transition-colors hover:bg-obsidian/90"
+          className="h-12 w-full bg-obsidian px-4 text-xs font-medium tracking-[0.12em] text-ivory uppercase transition-colors hover:bg-obsidian/90 sm:h-[52px] sm:px-6 sm:text-sm"
         >
           <Lock className="mr-2 size-4 shrink-0" aria-hidden="true" />
           <span className="truncate">
             {submitting
-              ? "Reserving Stock & Connecting PayMongo..."
+              ? "Connecting PayMongo..."
               : `Pay ${formatPhpFromCentavos(totals.totalCentavos)} via PayMongo`}
           </span>
         </Button>
 
-        <div className="flex items-start gap-3 rounded-md border border-sand/80 bg-ivory px-4 py-3.5 text-[17px] leading-relaxed text-taupe">
+        <div className="flex items-start gap-2.5 rounded-md border border-sand/80 bg-ivory px-3.5 py-3 text-xs leading-relaxed text-taupe sm:px-4 sm:py-3.5">
           <ShieldCheck
-            className="mt-0.5 size-4.5 shrink-0 text-gold-deep"
+            className="mt-0.5 size-4 shrink-0 text-gold-deep"
             aria-hidden="true"
           />
           <p>

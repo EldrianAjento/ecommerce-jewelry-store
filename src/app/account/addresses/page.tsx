@@ -14,36 +14,38 @@ export default async function AccountAddressesPage() {
   const list = (addresses as unknown as Array<Record<string, unknown>>) ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
-        <h1 className="font-display text-[46px] leading-[1.12] font-medium text-obsidian sm:text-[52px]">
+        <h1 className="font-display text-fluid-h1 font-medium text-obsidian">
           Saved Philippine Shipping Addresses
         </h1>
-        <p className="mt-2 text-[19px] text-taupe">
-          Addresses saved here are scoped strictly to your authenticated profile via RLS.
+        <p className="mt-1.5 text-sm text-taupe sm:text-base">
+          Addresses saved here are scoped strictly to your authenticated profile
+          via RLS.
         </p>
       </div>
 
       {list.length === 0 ? (
-        <div className="rounded-md border border-sand bg-alabaster p-12 text-center text-[19px] text-taupe">
-          No saved addresses yet. Your shipping details entered at checkout will appear here.
+        <div className="rounded-md border border-sand bg-alabaster p-8 text-center text-sm text-taupe sm:p-12 sm:text-base">
+          No saved addresses yet. Your shipping details entered at checkout will
+          appear here.
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:gap-6">
+        <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
           {list.map((addr) => (
             <div
               key={String(addr.id)}
-              className="rounded-md border border-sand bg-alabaster p-6 text-[19px]"
+              className="rounded-md border border-sand bg-alabaster p-5 text-sm sm:p-6 sm:text-base"
             >
               <p className="font-semibold text-obsidian">
                 {String(addr.label)} · {String(addr.recipient_name)}
               </p>
-              <p className="mt-1.5 text-[18px] leading-relaxed text-taupe">
+              <p className="mt-1.5 text-sm leading-relaxed text-taupe">
                 {String(addr.street_line1)}, Brgy. {String(addr.barangay)},{" "}
                 {String(addr.city_municipality)}, {String(addr.province)}{" "}
                 {String(addr.postal_code)}
               </p>
-              <p className="mt-1.5 text-[18px] text-taupe">{String(addr.phone)}</p>
+              <p className="mt-1.5 text-sm text-taupe">{String(addr.phone)}</p>
             </div>
           ))}
         </div>

@@ -42,11 +42,11 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
     .slice(0, 4);
 
   return (
-    <div className="bg-ivory py-10 sm:py-14">
+    <div className="bg-ivory py-6 sm:py-10 lg:py-12">
       <Container>
         <nav
           aria-label="Breadcrumb"
-          className="mb-8 flex flex-wrap items-center gap-2 text-[17px] text-taupe"
+          className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-taupe sm:mb-7 sm:gap-2 sm:text-sm"
         >
           <Link href="/" className="hover:text-obsidian">
             Home
