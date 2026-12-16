@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Camera, Clock, Gem, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
+import { Camera, Clock, Gem, Mail, MapPin, Phone } from "lucide-react";
 import { Container } from "@/components/layout/Container";
 import { Separator } from "@/components/ui/separator";
 import { KASERA_CONTACT } from "@/lib/contact";
@@ -27,9 +27,8 @@ export function SiteFooter() {
               </span>
             </Link>
             <p className="max-w-md text-sm leading-relaxed text-taupe sm:text-base">
-              Fine jewelry inspired by founders Kamil and Sarah—handcrafted in
-              18K recycled gold, GIA-certified diamonds, and luminous Philippine
-              Golden South Sea pearls.
+              Timeless fine jewelry inspired by Kamil and Sarah—crafted for
+              everyday elegance and modern heirlooms.
             </p>
             <div className="space-y-2.5 text-sm text-taupe">
               <p className="flex items-start gap-2.5">
@@ -60,10 +59,6 @@ export function SiteFooter() {
                   <p>
                     {KASERA_CONTACT.businessHours.weekdays.days}:{" "}
                     {KASERA_CONTACT.businessHours.weekdays.hours}
-                  </p>
-                  <p>
-                    {KASERA_CONTACT.businessHours.weekend.days}:{" "}
-                    {KASERA_CONTACT.businessHours.weekend.hours}
                   </p>
                   <p className="text-xs text-taupe/85">
                     {KASERA_CONTACT.businessHours.timeZoneDisplay}
@@ -194,14 +189,8 @@ export function SiteFooter() {
 
         <Separator className="my-8 bg-sand sm:my-10" />
 
-        <div className="flex flex-col items-start justify-between gap-3 text-xs text-taupe sm:flex-row sm:items-center sm:text-sm">
+        <div className="text-xs text-taupe sm:text-sm">
           <p>© {year} KASÉRA — Fine Jewelry. All rights reserved.</p>
-          <p className="inline-flex items-start gap-2 sm:items-center">
-            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-gold-deep sm:mt-0" aria-hidden="true" />
-            <span>
-              PayMongo Secured Checkout (PHP ₱) · Zero Card Storage · Insured Nationwide Delivery
-            </span>
-          </p>
         </div>
       </Container>
     </footer>

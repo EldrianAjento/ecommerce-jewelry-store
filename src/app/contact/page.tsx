@@ -82,12 +82,6 @@ export default function ContactPage() {
                     </span>{" "}
                     {KASERA_CONTACT.businessHours.weekdays.hours}
                   </p>
-                  <p className="text-taupe">
-                    <span className="font-medium text-obsidian">
-                      {KASERA_CONTACT.businessHours.weekend.days}:
-                    </span>{" "}
-                    {KASERA_CONTACT.businessHours.weekend.hours}
-                  </p>
                   <p className="pt-0.5 text-xs text-taupe/90">
                     {KASERA_CONTACT.businessHours.timeZoneDisplay}
                   </p>

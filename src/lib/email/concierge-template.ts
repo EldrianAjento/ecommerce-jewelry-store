@@ -200,7 +200,7 @@ export function buildConciergeInquiryEmail(
                   ${escapeHtml(KASERA_CONTACT.address)} &middot; ${escapeHtml(KASERA_CONTACT.phoneDisplay)}
                 </p>
                 <p style="margin:4px 0 0;font-size:11px;color:#77736D;">
-                  ${escapeHtml(KASERA_CONTACT.businessHours.weekdays.days)}: ${escapeHtml(KASERA_CONTACT.businessHours.weekdays.hours)} &middot; ${escapeHtml(KASERA_CONTACT.businessHours.weekend.days)}: ${escapeHtml(KASERA_CONTACT.businessHours.weekend.hours)} (Philippine Time)
+                  ${escapeHtml(KASERA_CONTACT.businessHours.weekdays.days)}: ${escapeHtml(KASERA_CONTACT.businessHours.weekdays.hours)} (Philippine Time)
                 </p>
               </td>
             </tr>
