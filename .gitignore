@@ -20,13 +20,17 @@
 .env
 .env.*
 .env*.local
+.envrc
 !.env.example
 *.pem
 *.key
 *.p12
+*.p8
+*.crt
 
-# Supabase local CLI temp files
+# Supabase local CLI temp & branch files
 supabase/.temp/
+supabase/.branches/
 
 # Debug & logs
 npm-debug.log*
