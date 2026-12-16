@@ -76,7 +76,7 @@ export default async function CheckoutSuccessPage({
 
           <p className="mt-4 text-sm leading-relaxed text-taupe">
             {isPaid
-              ? "PayMongo has confirmed your settlement via signed server webhook. Our Makati KASÉRA team is now preparing your fine jewelry for insured courier dispatch."
+              ? "PayMongo has confirmed your settlement via signed server webhook. Our KASÉRA team is now preparing your fine jewelry for insured courier dispatch."
               : "Your return from PayMongo was received. For your protection, orders are finalized strictly upon verified PayMongo server webhook confirmation. Refresh shortly or track your order status below."}
           </p>
 

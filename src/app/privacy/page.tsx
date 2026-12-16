@@ -1,4 +1,5 @@
 import { Container } from "@/components/layout/Container";
+import { KASERA_CONTACT } from "@/lib/contact";
 
 export const metadata = {
   title: "Privacy Policy (RA 10173)",
@@ -50,8 +51,14 @@ export default function PrivacyPage() {
             <p>
               Under the Philippine Data Privacy Act of 2012 (Republic Act No.
               10173), you may request access, correction, export, or deletion of
-              your account and shipping data at any time by contacting
-              concierge@kasera.ph.
+              your account and shipping data at any time by contacting{" "}
+              <a
+                href={KASERA_CONTACT.emailHref}
+                className="underline underline-offset-4 transition-colors hover:text-obsidian"
+              >
+                {KASERA_CONTACT.email}
+              </a>
+              .
             </p>
           </section>
         </div>

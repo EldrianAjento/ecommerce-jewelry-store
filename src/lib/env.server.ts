@@ -25,9 +25,21 @@ const serverEnvSchema = z.object({
     z.string().min(32, "CRON_SECRET must be at least 32 characters").optional()
   ),
   RESEND_API_KEY: optionalNonEmpty,
+  CONCIERGE_EMAIL: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().email("CONCIERGE_EMAIL must be a valid email address").optional()
+  ),
   EMAIL_FROM_ADDRESS: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
-    z.string().email().optional()
+    z
+      .string()
+      .refine(
+        (val) =>
+          /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(val) ||
+          /^[^<>\r\n]+<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>$/.test(val),
+        "EMAIL_FROM_ADDRESS must be a valid email or 'Name <email@domain.com>'"
+      )
+      .optional()
   ),
   ORDER_TRACKING_HMAC_SECRET: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),

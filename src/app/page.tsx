@@ -471,8 +471,8 @@ export default async function HomePage() {
               Receive Early Access to Limited Editions
             </h2>
             <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-taupe sm:text-base">
-              Join our private list for new capsule previews, bridal concierge
-              appointments in Makati, and seasonal privileges.
+              Join our private list for new capsule previews, private bridal
+              concierge appointments, and seasonal privileges.
             </p>
             <NewsletterForm />
           </div>

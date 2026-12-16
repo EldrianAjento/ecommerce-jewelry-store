@@ -1,4 +1,5 @@
 import "server-only";
+import { PHILIPPINE_TIMEZONE } from "@/lib/datetime";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export interface AdminOverviewMetrics {
@@ -80,7 +81,7 @@ export async function getAdminOverviewMetrics(): Promise<AdminOverviewMetrics> {
     const label = d.toLocaleDateString("en-PH", {
       month: "short",
       year: "2-digit",
-      timeZone: "Asia/Manila",
+      timeZone: PHILIPPINE_TIMEZONE,
     });
     const prev = monthBuckets.get(label) ?? { revenuePhp: 0, orders: 0 };
     monthBuckets.set(label, {

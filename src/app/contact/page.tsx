@@ -1,11 +1,12 @@
 import { Mail, MapPin, Phone, Clock } from "lucide-react";
 import { Container } from "@/components/layout/Container";
 import { ContactForm } from "@/components/info/ContactForm";
+import { KASERA_CONTACT } from "@/lib/contact";
 
 export const metadata = {
   title: "Contact Concierge",
   description:
-    "Connect with our Makati jewelry concierge for bespoke sizing, bridal appointments, or order support.",
+    "Connect with our KASÉRA — Fine Jewelry concierge for bespoke sizing, bridal appointments, or order support.",
 };
 
 export default function ContactPage() {
@@ -26,23 +27,72 @@ export default function ContactPage() {
               specialists respond within one business day.
             </p>
 
-            <div className="space-y-3.5 rounded-md border border-sand bg-alabaster p-5 text-sm text-taupe sm:p-6 sm:text-base">
-              <p className="flex items-start gap-3">
-                <MapPin className="mt-0.5 size-4 shrink-0 text-gold-deep" aria-hidden="true" />
-                <span>Greenbelt 5, Legazpi St., Ayala Center, Makati City 1228, Philippines</span>
-              </p>
-              <p className="flex items-center gap-3">
-                <Phone className="size-4 shrink-0 text-gold-deep" aria-hidden="true" />
-                <span>+63 2 8888 0194</span>
-              </p>
-              <p className="flex items-center gap-3">
-                <Mail className="size-4 shrink-0 text-gold-deep" aria-hidden="true" />
-                <span className="break-all">concierge@kasera.ph</span>
-              </p>
-              <p className="flex items-start gap-3">
-                <Clock className="mt-0.5 size-4 shrink-0 text-gold-deep" aria-hidden="true" />
-                <span>Monday – Sunday, 10:00 AM – 8:00 PM (Asia/Manila)</span>
-              </p>
+            <div className="space-y-4 rounded-md border border-sand bg-alabaster p-5 text-sm text-taupe sm:p-6 sm:text-base">
+              <div className="flex items-start gap-3">
+                <MapPin className="mt-1 size-4 shrink-0 text-gold-deep" aria-hidden="true" />
+                <div>
+                  <p className="text-xs font-semibold tracking-[0.14em] text-obsidian uppercase">
+                    Business Address
+                  </p>
+                  <p className="mt-0.5 leading-relaxed text-taupe">
+                    {KASERA_CONTACT.address}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <Phone className="mt-1 size-4 shrink-0 text-gold-deep" aria-hidden="true" />
+                <div>
+                  <p className="text-xs font-semibold tracking-[0.14em] text-obsidian uppercase">
+                    Phone Number
+                  </p>
+                  <a
+                    href={KASERA_CONTACT.phoneHref}
+                    className="mt-0.5 inline-block text-taupe transition-colors hover:text-obsidian"
+                  >
+                    {KASERA_CONTACT.phoneDisplay}
+                  </a>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <Mail className="mt-1 size-4 shrink-0 text-gold-deep" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold tracking-[0.14em] text-obsidian uppercase">
+                    Email Address
+                  </p>
+                  <a
+                    href={KASERA_CONTACT.emailHref}
+                    className="mt-0.5 inline-block break-all text-taupe transition-colors hover:text-obsidian"
+                  >
+                    {KASERA_CONTACT.email}
+                  </a>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 border-t border-sand/70 pt-4">
+                <Clock className="mt-1 size-4 shrink-0 text-gold-deep" aria-hidden="true" />
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold tracking-[0.14em] text-obsidian uppercase">
+                    Business Hours
+                  </p>
+                  <p className="text-taupe">
+                    <span className="font-medium text-obsidian">
+                      {KASERA_CONTACT.businessHours.weekdays.days}:
+                    </span>{" "}
+                    {KASERA_CONTACT.businessHours.weekdays.hours}
+                  </p>
+                  <p className="text-taupe">
+                    <span className="font-medium text-obsidian">
+                      {KASERA_CONTACT.businessHours.weekend.days}:
+                    </span>{" "}
+                    {KASERA_CONTACT.businessHours.weekend.hours}
+                  </p>
+                  <p className="pt-0.5 text-xs text-taupe/90">
+                    {KASERA_CONTACT.businessHours.timeZoneDisplay}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
 

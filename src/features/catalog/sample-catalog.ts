@@ -263,7 +263,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
       "Center Stone": "1.20ct Oval Brilliant Natural Diamond",
       "Color / Clarity": "F Color · VVS1 Clarity · GIA Certified",
       "Band Width": "1.8 mm tapered cathedral",
-      Origin: "Handcrafted for KASÉRA in Makati, Philippines",
+      Origin: "Handcrafted for KASÉRA in the Philippines",
     },
     isBestseller: true,
     isNewArrival: false,
@@ -930,7 +930,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
     gemstoneSummary: "0.50ctw Natural Pavé Diamonds (F, VS1)",
     weightGrams: 2.9,
     careInstructions:
-      "Soak briefly in mild soapy water and brush lightly behind stones. Complimentary annual prong check at our Makati KASÉRA salon.",
+      "Soak briefly in mild soapy water and brush lightly behind stones. Complimentary annual prong check at our KASÉRA salon.",
     specifications: {
       Metal: "950 Solid Platinum (also available in 18K White Gold)",
       Diamonds: "0.50ctw F Color · VS1 Clarity Natural Diamonds",

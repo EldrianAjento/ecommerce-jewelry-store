@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { updateOrderStatusAction } from "@/features/admin/actions";
+import { formatPhilippineDateTime } from "@/lib/datetime";
 import { formatPhpFromCentavos } from "@/lib/money";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -51,8 +52,17 @@ export default async function AdminOrdersPage() {
             ) : (
               orders.map((order) => (
                 <tr key={String(order.id)}>
-                  <td className="px-4 py-3.5 font-mono text-xs font-semibold text-obsidian sm:px-5 sm:py-4 sm:text-sm">
-                    {String(order.order_number)}
+                  <td className="px-4 py-3.5 sm:px-5 sm:py-4">
+                    <p className="font-mono text-xs font-semibold text-obsidian sm:text-sm">
+                      {String(order.order_number)}
+                    </p>
+                    {order.created_at ? (
+                      <p className="mt-0.5 text-xs text-taupe">
+                        {formatPhilippineDateTime(String(order.created_at), {
+                          includeOffset: false,
+                        })}
+                      </p>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3.5 text-xs text-taupe uppercase sm:px-5 sm:py-4 sm:text-sm">
                     {String(order.payment_status)}

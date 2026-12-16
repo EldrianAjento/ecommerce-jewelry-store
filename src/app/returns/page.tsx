@@ -36,7 +36,7 @@ export default function ReturnsPage() {
             </h2>
             <p>
               Solitaire and plain gold rings receive one complimentary resizing
-              within 60 days of delivery at our Makati KASÉRA salon.
+              within 60 days of delivery through our KASÉRA concierge.
             </p>
           </section>
           <section className="space-y-2">

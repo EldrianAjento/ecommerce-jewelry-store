@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { Camera, Gem, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
+import { Camera, Clock, Gem, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
 import { Container } from "@/components/layout/Container";
 import { Separator } from "@/components/ui/separator";
+import { KASERA_CONTACT } from "@/lib/contact";
+import { getPhilippineYear } from "@/lib/datetime";
 
 export function SiteFooter() {
-  const year = new Date().getFullYear();
+  const year = getPhilippineYear();
 
   return (
     <footer className="border-t border-sand bg-champagne/70 text-obsidian">
@@ -29,19 +31,45 @@ export function SiteFooter() {
               18K recycled gold, GIA-certified diamonds, and luminous Philippine
               Golden South Sea pearls.
             </p>
-            <div className="space-y-2 text-sm text-taupe">
+            <div className="space-y-2.5 text-sm text-taupe">
               <p className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 size-4 shrink-0 text-gold-deep" aria-hidden="true" />
-                <span>Greenbelt 5, Ayala Center, Makati City</span>
+                <span>{KASERA_CONTACT.address}</span>
               </p>
               <p className="flex items-center gap-2.5">
                 <Phone className="size-4 shrink-0 text-gold-deep" aria-hidden="true" />
-                <span>+63 2 8888 0194</span>
+                <a
+                  href={KASERA_CONTACT.phoneHref}
+                  className="transition-colors hover:text-obsidian"
+                >
+                  {KASERA_CONTACT.phoneDisplay}
+                </a>
               </p>
               <p className="flex items-center gap-2.5">
                 <Mail className="size-4 shrink-0 text-gold-deep" aria-hidden="true" />
-                <span className="break-all">concierge@kasera.ph</span>
+                <a
+                  href={KASERA_CONTACT.emailHref}
+                  className="break-all transition-colors hover:text-obsidian"
+                >
+                  {KASERA_CONTACT.email}
+                </a>
               </p>
+              <div className="flex items-start gap-2.5 pt-0.5">
+                <Clock className="mt-0.5 size-4 shrink-0 text-gold-deep" aria-hidden="true" />
+                <div className="space-y-0.5 leading-snug">
+                  <p>
+                    {KASERA_CONTACT.businessHours.weekdays.days}:{" "}
+                    {KASERA_CONTACT.businessHours.weekdays.hours}
+                  </p>
+                  <p>
+                    {KASERA_CONTACT.businessHours.weekend.days}:{" "}
+                    {KASERA_CONTACT.businessHours.weekend.hours}
+                  </p>
+                  <p className="text-xs text-taupe/85">
+                    {KASERA_CONTACT.businessHours.timeZoneDisplay}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
 

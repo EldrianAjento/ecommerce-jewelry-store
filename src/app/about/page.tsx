@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Award, Gem, ShieldCheck } from "lucide-react";
 import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/button";
+import { KASERA_CONTACT } from "@/lib/contact";
 
 export const metadata = {
   title: "About KASÉRA",
@@ -68,7 +69,7 @@ export default function AboutPage() {
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-taupe">
               Every piece includes complimentary annual ultrasonic cleaning and
-              prong inspection at our Greenbelt 5 salon.
+              prong inspection at our KASÉRA salon in {KASERA_CONTACT.address}.
             </p>
           </div>
         </div>

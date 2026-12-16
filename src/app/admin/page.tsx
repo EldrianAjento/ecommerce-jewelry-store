@@ -1,6 +1,7 @@
 import { AlertTriangle, Banknote, Package, Users } from "lucide-react";
 import { RevenueChart } from "@/components/admin/RevenueChart";
 import { getAdminOverviewMetrics } from "@/features/admin/queries";
+import { formatPhilippineDateTime } from "@/lib/datetime";
 import { formatPhpFromCentavos } from "@/lib/money";
 
 export default async function AdminDashboardPage() {
@@ -62,7 +63,7 @@ export default async function AdminDashboardPage() {
       {/* Revenue Chart */}
       <section className="space-y-4 rounded-md border border-sand bg-alabaster p-4 sm:p-6 lg:p-7">
         <h2 className="font-serif text-fluid-h3 font-medium text-obsidian">
-          Monthly PHP Revenue (Asia/Manila)
+          Monthly PHP Revenue (Philippine Time · UTC+08:00)
         </h2>
         <RevenueChart data={metrics.monthlyRevenue} />
       </section>
@@ -121,6 +122,13 @@ export default async function AdminDashboardPage() {
                     <p className="text-xs text-taupe uppercase">
                       {o.status.replace("_", " ")} · {o.paymentStatus}
                     </p>
+                    {o.createdAt ? (
+                      <p className="mt-0.5 text-xs text-taupe">
+                        {formatPhilippineDateTime(o.createdAt, {
+                          includeOffset: false,
+                        })}
+                      </p>
+                    ) : null}
                   </div>
                   <span className="price-php shrink-0 font-semibold text-obsidian">
                     {formatPhpFromCentavos(o.totalCentavos)}

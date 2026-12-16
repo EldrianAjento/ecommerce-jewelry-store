@@ -4,15 +4,62 @@ export const newsletterSchema = z.object({
   email: z.string().trim().email("Please enter a valid email address."),
 });
 
+export const CONCIERGE_INQUIRY_CATEGORIES = [
+  "General Inquiry",
+  "Ring Sizing & Fitting",
+  "Bridal & Bespoke Appointment",
+  "Virtual Try-On Assistance",
+  "Order & Delivery Support",
+  "Returns & Jewelry Care",
+] as const;
+
+export type ConciergeInquiryCategory =
+  (typeof CONCIERGE_INQUIRY_CATEGORIES)[number];
+
 export const contactFormSchema = z.object({
-  fullName: z.string().trim().min(2, "Please enter your name.").max(100),
-  email: z.string().trim().email("Please enter a valid email address."),
-  subject: z.string().trim().min(3, "Please enter a subject.").max(120),
+  fullName: z
+    .string()
+    .trim()
+    .min(2, "Please enter your full name.")
+    .max(100, "Name must be 100 characters or fewer."),
+  email: z
+    .string()
+    .trim()
+    .email("Please enter a valid email address.")
+    .max(254, "Email address is too long."),
+  phone: z
+    .string()
+    .trim()
+    .max(25, "Phone number is too long.")
+    .refine(
+      (val) => {
+        if (val === "") return true;
+        const digitsOnly = val.replace(/\D/g, "");
+        return /^[+\d\s().-]+$/.test(val) && digitsOnly.length >= 7 && digitsOnly.length <= 15;
+      },
+      "Please enter a valid phone number (e.g., +63 936 920 9862)."
+    )
+    .optional()
+    .default(""),
+  category: z
+    .union([z.literal(""), z.enum(CONCIERGE_INQUIRY_CATEGORIES)])
+    .optional()
+    .default(""),
+  subject: z
+    .string()
+    .trim()
+    .min(3, "Please enter an inquiry subject.")
+    .max(120, "Subject must be 120 characters or fewer."),
   message: z
     .string()
     .trim()
     .min(10, "Please share at least 10 characters so our concierge can assist.")
-    .max(2000),
+    .max(2000, "Message must be 2,000 characters or fewer."),
+});
+
+export const conciergeInquiryRequestSchema = contactFormSchema.extend({
+  website: z.string().max(200).optional().default(""),
+  formLoadedAt: z.number().int().positive().optional(),
 });
 
 export const couponCodeSchema = z.object({

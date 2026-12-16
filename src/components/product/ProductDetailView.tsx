@@ -306,7 +306,7 @@ export function ProductDetailView({
                 </span>
               ) : availableStock > 0 ? (
                 <span className="text-amber">
-                  Low Stock — Only {availableStock} left in our Makati vault
+                  Low Stock — Only {availableStock} left in our KASÉRA vault
                 </span>
               ) : (
                 <span className="text-burgundy">Currently Sold Out</span>
