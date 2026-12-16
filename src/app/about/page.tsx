@@ -5,8 +5,9 @@ import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/button";
 
 export const metadata = {
-  title: "About Us",
-  description: "The story, ethics, and Manila craftsmanship behind Aurelia Atelier.",
+  title: "About KASÉRA",
+  description:
+    "The story of KASÉRA — Fine Jewelry, inspired by founders Kamil and Sarah, and our heritage craftsmanship in the Philippines.",
 };
 
 export default function AboutPage() {
@@ -15,22 +16,23 @@ export default function AboutPage() {
       <Container className="space-y-8 sm:space-y-12">
         <div className="max-w-3xl">
           <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
-            Maison Aurelia
+            Maison KASÉRA · Fine Jewelry
           </p>
           <h1 className="mt-2 font-display text-fluid-h1 font-medium text-obsidian">
-            Quiet Luxury Crafted in the Philippines
+            Quiet Luxury Inspired by Kamil &amp; Sarah
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-taupe sm:text-base">
-            Founded in Makati City, Aurelia Atelier brings together generational
-            Filipino goldsmiths, GIA-certified natural diamonds, and sustainably
-            cultivated Palawan Golden South Sea pearls.
+            Named in tribute to its owners, Kamil and Sarah, KASÉRA — Fine
+            Jewelry brings together generational Filipino goldsmiths,
+            GIA-certified natural diamonds, and sustainably cultivated Palawan
+            Golden South Sea pearls into enduring modern heirlooms.
           </p>
         </div>
 
         <div className="relative aspect-[16/9] overflow-hidden rounded-md border border-sand">
           <Image
             src="/images/craftsmanship-story.jpg"
-            alt="Aurelia Atelier jeweler workbench"
+            alt="KASÉRA Fine Jewelry master goldsmith workbench"
             fill
             sizes="100vw"
             className="object-cover"
@@ -62,7 +64,7 @@ export default function AboutPage() {
           <div className="rounded-md border border-sand bg-alabaster p-5 sm:p-6">
             <ShieldCheck className="size-5 text-gold-deep" aria-hidden="true" />
             <h2 className="mt-3 font-serif text-xl font-medium text-obsidian">
-              Lifetime Atelier Care
+              Lifetime KASÉRA Care
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-taupe">
               Every piece includes complimentary annual ultrasonic cleaning and

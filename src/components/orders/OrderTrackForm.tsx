@@ -61,7 +61,7 @@ export function OrderTrackForm() {
           className="w-full bg-obsidian text-xs font-medium tracking-[0.18em] text-ivory uppercase hover:bg-obsidian/90"
         >
           <Search className="mr-2 size-3.5" aria-hidden="true" />
-          {loading ? "Checking Atelier Records..." : "Locate Order"}
+          {loading ? "Checking KASÉRA Records..." : "Locate Order"}
         </Button>
       </form>
 

@@ -15,14 +15,19 @@ export function SiteFooter() {
               <span className="flex size-10 items-center justify-center rounded-full border border-gold/60 bg-ivory text-gold-deep sm:size-11">
                 <Gem className="size-5" aria-hidden="true" />
               </span>
-              <span className="font-serif text-2xl font-medium tracking-[0.14em] text-obsidian sm:text-3xl">
-                AURELIA
+              <span className="flex flex-col leading-none">
+                <span className="font-serif text-2xl font-medium tracking-[0.14em] text-obsidian sm:text-3xl">
+                  KASÉRA
+                </span>
+                <span className="mt-0.5 text-[10px] tracking-[0.22em] text-taupe uppercase sm:text-[11px]">
+                  Fine Jewelry
+                </span>
               </span>
             </Link>
             <p className="max-w-md text-sm leading-relaxed text-taupe sm:text-base">
-              Quiet-luxury fine jewelry handcrafted in 18K recycled gold,
-              GIA-certified diamonds, and luminous Philippine Golden South Sea
-              pearls.
+              Fine jewelry inspired by founders Kamil and Sarah—handcrafted in
+              18K recycled gold, GIA-certified diamonds, and luminous Philippine
+              Golden South Sea pearls.
             </p>
             <div className="space-y-2 text-sm text-taupe">
               <p className="flex items-start gap-2.5">
@@ -35,7 +40,7 @@ export function SiteFooter() {
               </p>
               <p className="flex items-center gap-2.5">
                 <Mail className="size-4 shrink-0 text-gold-deep" aria-hidden="true" />
-                <span className="break-all">concierge@aurelia-atelier.ph</span>
+                <span className="break-all">concierge@kasera.ph</span>
               </p>
             </div>
           </div>
@@ -80,7 +85,7 @@ export function SiteFooter() {
 
           <div className="space-y-3.5">
             <p className="text-xs font-semibold tracking-[0.18em] text-obsidian uppercase">
-              Maison &amp; Client Care
+              Maison KASÉRA &amp; Client Care
             </p>
             <ul className="space-y-2 text-sm text-taupe sm:text-base">
               <li>
@@ -133,7 +138,7 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link href="/admin" className="inline-block py-0.5 transition-colors hover:text-obsidian">
-                  Atelier Admin Portal
+                  KASÉRA Admin Portal
                 </Link>
               </li>
             </ul>
@@ -162,7 +167,7 @@ export function SiteFooter() {
         <Separator className="my-8 bg-sand sm:my-10" />
 
         <div className="flex flex-col items-start justify-between gap-3 text-xs text-taupe sm:flex-row sm:items-center sm:text-sm">
-          <p>© {year} Aurelia Atelier Philippines. All rights reserved.</p>
+          <p>© {year} KASÉRA — Fine Jewelry. All rights reserved.</p>
           <p className="inline-flex items-start gap-2 sm:items-center">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-gold-deep sm:mt-0" aria-hidden="true" />
             <span>

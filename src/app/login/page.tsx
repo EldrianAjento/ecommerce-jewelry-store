@@ -3,7 +3,8 @@ import { Container } from "@/components/layout/Container";
 
 export const metadata = {
   title: "Sign In",
-  description: "Access your Aurelia Atelier account, saved addresses, wishlist, and order history.",
+  description:
+    "Access your KASÉRA — Fine Jewelry account, saved addresses, wishlist, and order history.",
 };
 
 interface LoginPageProps {
@@ -18,13 +19,13 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <Container className="max-w-md space-y-6">
         <div className="text-center">
           <p className="text-xs font-medium tracking-[0.24em] text-gold-deep uppercase">
-            Client Access
+            KASÉRA Client Access
           </p>
           <h1 className="mt-2 font-display text-4xl font-medium text-obsidian">
             Welcome Back
           </h1>
           <p className="mt-2 text-sm text-taupe">
-            Sign in with your Supabase-secured atelier credentials.
+            Sign in with your Supabase-secured KASÉRA account credentials.
           </p>
         </div>
 

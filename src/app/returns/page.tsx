@@ -3,7 +3,7 @@ import { Container } from "@/components/layout/Container";
 export const metadata = {
   title: "Returns & Refunds",
   description:
-    "14-day return, exchange, and complimentary resizing policy for Aurelia Atelier.",
+    "14-day return, exchange, and complimentary resizing policy for KASÉRA — Fine Jewelry.",
 };
 
 export default function ReturnsPage() {
@@ -36,7 +36,7 @@ export default function ReturnsPage() {
             </h2>
             <p>
               Solitaire and plain gold rings receive one complimentary resizing
-              within 60 days of delivery at our Makati atelier.
+              within 60 days of delivery at our Makati KASÉRA salon.
             </p>
           </section>
           <section className="space-y-2">
@@ -45,7 +45,7 @@ export default function ReturnsPage() {
             </h2>
             <p>
               Approved refunds are issued strictly back to your original
-              PayMongo payment method within 5–10 business days after atelier
+              PayMongo payment method within 5–10 business days after KASÉRA
               gemologist inspection.
             </p>
           </section>

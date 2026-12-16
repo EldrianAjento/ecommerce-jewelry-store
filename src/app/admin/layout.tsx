@@ -42,7 +42,7 @@ export default async function AdminLayout({
               />
               <div className="min-w-0">
                 <p className="text-xs font-semibold tracking-[0.18em] text-obsidian uppercase">
-                  Admin Console
+                  KASÉRA Admin Console
                 </p>
                 <p className="truncate text-xs text-taupe sm:text-sm">
                   {admin.email}

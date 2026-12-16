@@ -37,7 +37,7 @@ export function SearchDialog({ products }: SearchDialogProps) {
       <DialogContent className="w-[calc(100vw-1.5rem)] border-sand bg-ivory p-0 sm:max-w-2xl">
         <DialogHeader className="border-b border-sand px-4 py-4 text-left sm:px-6 sm:py-5">
           <DialogTitle className="font-serif text-2xl font-medium text-obsidian sm:text-3xl">
-            Search the Atelier
+            Search KASÉRA
           </DialogTitle>
           <DialogDescription className="text-xs text-taupe sm:text-sm">
             Search by piece name, gemstone, 18K gold, platinum, or category.

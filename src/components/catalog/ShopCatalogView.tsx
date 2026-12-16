@@ -521,8 +521,8 @@ export function ShopCatalogView({
                 No pieces match your current selection
               </p>
               <p className="mt-2 text-sm text-taupe sm:text-base">
-                Adjust or clear your filters to explore our full Manila atelier
-                collection.
+                Adjust or clear your filters to explore the full KASÉRA Fine
+                Jewelry collection.
               </p>
               <Button
                 type="button"

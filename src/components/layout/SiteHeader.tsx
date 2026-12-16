@@ -37,11 +37,11 @@ export async function SiteHeader() {
               <Gem className="size-4.5 sm:size-5.5" aria-hidden="true" />
             </span>
             <span className="flex flex-col leading-none">
-              <span className="font-serif text-[20px] font-medium tracking-[0.13em] text-obsidian min-[375px]:text-[22px] sm:text-[28px] lg:text-[34px]">
-                AURELIA
+              <span className="font-serif text-[20px] font-medium tracking-[0.14em] text-obsidian min-[375px]:text-[22px] sm:text-[28px] lg:text-[34px]">
+                KASÉRA
               </span>
-              <span className="mt-0.5 text-[9.5px] tracking-[0.2em] text-taupe uppercase sm:mt-1 sm:text-[11px] lg:text-[12.5px]">
-                Manila Atelier
+              <span className="mt-0.5 text-[9.5px] tracking-[0.22em] text-taupe uppercase sm:mt-1 sm:text-[11px] lg:text-[12.5px]">
+                Fine Jewelry
               </span>
             </span>
           </Link>

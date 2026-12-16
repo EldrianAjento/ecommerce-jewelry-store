@@ -37,7 +37,7 @@ export default function ContactPage() {
               </p>
               <p className="flex items-center gap-3">
                 <Mail className="size-4 shrink-0 text-gold-deep" aria-hidden="true" />
-                <span className="break-all">concierge@aurelia-atelier.ph</span>
+                <span className="break-all">concierge@kasera.ph</span>
               </p>
               <p className="flex items-start gap-3">
                 <Clock className="mt-0.5 size-4 shrink-0 text-gold-deep" aria-hidden="true" />

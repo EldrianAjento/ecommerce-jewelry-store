@@ -64,14 +64,14 @@ export function MobileNavMenu({
           className="flex w-[min(86vw,340px)] flex-col border-r border-sand bg-ivory p-0"
         >
           <SheetHeader className="border-b border-sand px-5 py-4 text-left">
-            <SheetTitle className="flex items-center gap-2.5 font-serif text-2xl font-medium tracking-[0.12em] text-obsidian">
+            <SheetTitle className="flex items-center gap-2.5 font-serif text-2xl font-medium tracking-[0.14em] text-obsidian">
               <span className="flex size-8 items-center justify-center rounded-full border border-gold/60 bg-champagne text-gold-deep">
                 <Gem className="size-4" aria-hidden="true" />
               </span>
-              AURELIA
+              KASÉRA
             </SheetTitle>
             <SheetDescription className="text-xs tracking-[0.18em] text-taupe uppercase">
-              Manila Fine Jewelry Atelier · PHP (₱)
+              Fine Jewelry · Philippines · PHP (₱)
             </SheetDescription>
           </SheetHeader>
 

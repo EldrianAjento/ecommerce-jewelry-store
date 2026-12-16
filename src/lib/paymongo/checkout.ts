@@ -76,7 +76,7 @@ export async function createPayMongoCheckoutSession(
         send_email_receipt: true,
         show_description: true,
         show_line_items: true,
-        description: `Aurelia Atelier Fine Jewelry Order ${params.orderNumber}`,
+        description: `KASÉRA — Fine Jewelry Order ${params.orderNumber}`,
         reference_number: params.orderNumber,
         line_items: params.lineItems,
         payment_method_types: paymentMethodTypes,

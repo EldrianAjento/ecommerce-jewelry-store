@@ -79,7 +79,7 @@ export function LoginForm({ nextPath = "/account" }: { nextPath?: string }) {
       </Button>
 
       <p className="text-center text-sm text-taupe">
-        New to Aurelia Atelier?{" "}
+        New to KASÉRA?{" "}
         <Link href="/register" className="font-medium text-obsidian underline">
           Create an account
         </Link>

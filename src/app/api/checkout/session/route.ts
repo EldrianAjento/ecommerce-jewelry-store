@@ -229,7 +229,7 @@ export async function POST(request: NextRequest) {
       created.discount_centavos > 0
         ? [
             {
-              name: `Aurelia Atelier Order ${created.order_number} (incl. ${verifiedCouponCode ?? "privilege"} & insured courier)`,
+              name: `KASÉRA — Fine Jewelry Order ${created.order_number} (incl. ${verifiedCouponCode ?? "privilege"} & insured courier)`,
               amount: Number(created.total_centavos),
               currency: "PHP" as const,
               quantity: 1,

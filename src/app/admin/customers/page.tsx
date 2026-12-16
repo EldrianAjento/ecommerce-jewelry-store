@@ -45,7 +45,7 @@ export default async function AdminCustomersPage() {
               customers.map((c) => (
                 <tr key={String(c.id)}>
                   <td className="px-4 py-3.5 font-medium text-obsidian sm:px-5 sm:py-4">
-                    {String(c.full_name || "Atelier Client")}
+                    {String(c.full_name || "KASÉRA Client")}
                   </td>
                   <td className="px-4 py-3.5 text-taupe sm:px-5 sm:py-4">
                     {String(c.email)}

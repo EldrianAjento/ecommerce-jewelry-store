@@ -389,7 +389,7 @@ export function CheckoutClientView({
 
           <p className="text-xs leading-relaxed text-taupe sm:text-sm">
             You will be redirected to PayMongo&apos;s encrypted hosted checkout
-            to select your preferred Philippine payment channel. Aurelia Atelier
+            to select your preferred Philippine payment channel. KASÉRA — Fine Jewelry
             never collects or stores payment card numbers or e-wallet PINs.
           </p>
 

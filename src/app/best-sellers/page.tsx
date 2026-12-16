@@ -30,7 +30,7 @@ export default async function BestSellersPage() {
             Best Sellers
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-taupe sm:text-base">
-            Timeless atelier icons with the highest verified ratings and repeat
+            Timeless KASÉRA icons with the highest verified ratings and repeat
             demand.
           </p>
         </div>

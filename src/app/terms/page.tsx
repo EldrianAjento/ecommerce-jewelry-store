@@ -38,7 +38,7 @@ export default function TermsPage() {
             <p>
               When you initiate checkout, fine jewelry inventory is reserved for
               20 minutes while payment completes. Uncompleted sessions
-              automatically release inventory back to the atelier.
+              automatically release inventory back to KASÉRA.
             </p>
           </section>
           <section className="space-y-2">

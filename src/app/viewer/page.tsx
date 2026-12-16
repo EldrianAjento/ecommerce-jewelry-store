@@ -28,7 +28,7 @@ export default async function ViewerPage({ searchParams }: ViewerPageProps) {
         <div className="mb-6 flex flex-col justify-between gap-2.5 sm:mb-8 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
-              Interactive Atelier Table
+              KASÉRA Interactive Viewing Table
             </p>
             <h1 className="mt-1 font-display text-fluid-h1 font-medium text-obsidian">
               Split-Screen Product Viewer

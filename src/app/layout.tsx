@@ -26,11 +26,11 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: "Aurelia Atelier | Luxury Fine Jewelry & Virtual Try-On Philippines",
-    template: "%s | Aurelia Atelier",
+    default: "KASÉRA — Fine Jewelry | Luxury Jewelry & Virtual Try-On Philippines",
+    template: "%s | KASÉRA — Fine Jewelry",
   },
   description:
-    "Timeless fine jewelry handcrafted in 18K solid gold, GIA-certified diamonds, and Philippine South Sea pearls. Discover our interactive split-screen viewer and Virtual Try-On Studio.",
+    "KASÉRA — Fine Jewelry inspired by founders Kamil and Sarah. Handcrafted in 18K solid gold, GIA-certified diamonds, and Philippine South Sea pearls with interactive Split Viewer and Virtual Try-On Studio.",
 };
 
 export const viewport: Viewport = {

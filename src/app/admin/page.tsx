@@ -10,7 +10,7 @@ export default async function AdminDashboardPage() {
     <div className="space-y-6 sm:space-y-8">
       <div>
         <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
-          Atelier Operations
+          KASÉRA Operations
         </p>
         <h1 className="mt-1 font-display text-fluid-h1 font-medium text-obsidian">
           Executive Dashboard

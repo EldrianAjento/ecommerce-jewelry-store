@@ -97,7 +97,7 @@ export function CartPageView({ shippingZones }: CartPageViewProps) {
         </h2>
         <p className="mx-auto mt-2 max-w-md text-sm text-taupe sm:text-base">
           Discover solid 18K gold, GIA-certified diamond, and South Sea pearl
-          pieces crafted in our Manila atelier.
+          pieces crafted by KASÉRA — Fine Jewelry.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button asChild className="w-full bg-obsidian text-ivory hover:bg-obsidian/90 sm:w-auto">

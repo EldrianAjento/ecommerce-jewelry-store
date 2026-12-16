@@ -4,7 +4,7 @@ import { OrderTrackForm } from "@/components/orders/OrderTrackForm";
 export const metadata = {
   title: "Track Order",
   description:
-    "Check real-time fulfillment and insured courier tracking for your Aurelia Atelier order.",
+    "Check real-time fulfillment and insured courier tracking for your KASÉRA — Fine Jewelry order.",
 };
 
 export default function OrderTrackPage() {

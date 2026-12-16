@@ -3,7 +3,7 @@ import { Container } from "@/components/layout/Container";
 export const metadata = {
   title: "Privacy Policy (RA 10173)",
   description:
-    "How Aurelia Atelier protects customer data, payment security, and Virtual Try-On camera privacy.",
+    "How KASÉRA — Fine Jewelry protects customer data, payment security, and Virtual Try-On camera privacy.",
 };
 
 export default function PrivacyPage() {
@@ -39,7 +39,7 @@ export default function PrivacyPage() {
             </h2>
             <p>
               Payments are handled directly on PayMongo&apos;s PCI-DSS compliant
-              hosted checkout pages. Aurelia Atelier never collects, processes,
+              hosted checkout pages. KASÉRA — Fine Jewelry never collects, processes,
               or stores payment card numbers, CVVs, or e-wallet PINs.
             </p>
           </section>
@@ -51,7 +51,7 @@ export default function PrivacyPage() {
               Under the Philippine Data Privacy Act of 2012 (Republic Act No.
               10173), you may request access, correction, export, or deletion of
               your account and shipping data at any time by contacting
-              concierge@aurelia-atelier.ph.
+              concierge@kasera.ph.
             </p>
           </section>
         </div>

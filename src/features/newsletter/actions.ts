@@ -43,7 +43,7 @@ export async function subscribeNewsletterAction(
 
       return {
         status: "success",
-        message: "Welcome to Aurelia Atelier. Private invitations and new releases will arrive in your inbox.",
+        message: "Welcome to KASÉRA — Fine Jewelry. Private invitations and new releases will arrive in your inbox.",
       };
     } catch {
       return {

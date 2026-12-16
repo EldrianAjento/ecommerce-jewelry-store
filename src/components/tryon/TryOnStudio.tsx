@@ -976,7 +976,7 @@ export function TryOnStudio({
     if (!canvasRef.current || !downloadConsent || !selectedProduct) return;
     exportCanvasSnapshot(
       canvasRef.current,
-      `aurelia-tryon-${selectedProduct.slug}.png`
+      `kasera-tryon-${selectedProduct.slug}.png`
     );
   }
 

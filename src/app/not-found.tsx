@@ -21,7 +21,7 @@ export default function NotFound() {
       >
         <Link href="/">
           <ArrowLeft className="mr-2 size-4" aria-hidden="true" />
-          Return to Atelier
+          Return to KASÉRA
         </Link>
       </Button>
     </Container>

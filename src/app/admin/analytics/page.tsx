@@ -16,7 +16,7 @@ export default async function AdminAnalyticsPage() {
           Sales &amp; Inventory Analytics
         </h1>
         <p className="mt-1.5 text-sm text-taupe sm:text-base">
-          Verified PayMongo PHP revenue performance and atelier stock health.
+          Verified PayMongo PHP revenue performance and KASÉRA stock health.
         </p>
       </div>
 

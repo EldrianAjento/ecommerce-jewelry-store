@@ -84,7 +84,7 @@ export default async function AdminInventoryPage() {
                         <input
                           type="hidden"
                           name="notes"
-                          value="Quick +1 atelier restock"
+                          value="Quick +1 KASÉRA restock"
                         />
                         <Button
                           type="submit"

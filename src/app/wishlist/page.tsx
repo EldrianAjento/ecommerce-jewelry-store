@@ -4,7 +4,7 @@ import { getCatalogProducts } from "@/features/catalog/queries";
 
 export const metadata = {
   title: "Wishlist",
-  description: "Your saved fine jewelry pieces at Aurelia Atelier.",
+  description: "Your saved fine jewelry pieces at KASÉRA — Fine Jewelry.",
 };
 
 export default async function WishlistPage() {

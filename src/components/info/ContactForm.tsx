@@ -96,7 +96,7 @@ export function ContactForm() {
           className="inline-flex items-center gap-2 text-xs font-medium text-emerald"
         >
           <CheckCircle2 className="size-4" aria-hidden="true" />
-          Your inquiry has been received by our Makati concierge desk.
+          Your inquiry has been received by the KASÉRA concierge desk.
         </p>
       ) : null}
 

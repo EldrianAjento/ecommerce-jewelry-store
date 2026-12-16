@@ -31,10 +31,10 @@ export default async function AccountLayout({
             <div className="flex items-center justify-between gap-3 border-b border-sand pb-3.5 lg:block">
               <div className="min-w-0">
                 <p className="text-xs font-medium tracking-[0.18em] text-gold-deep uppercase">
-                  Client Account
+                  KASÉRA Client Account
                 </p>
                 <p className="mt-1 truncate font-serif text-xl font-medium text-obsidian sm:text-2xl">
-                  {profile.fullName || "Atelier Member"}
+                  {profile.fullName || "KASÉRA Member"}
                 </p>
                 <p className="truncate text-xs text-taupe sm:text-sm">
                   {profile.email}

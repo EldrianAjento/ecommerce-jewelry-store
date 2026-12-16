@@ -69,7 +69,7 @@ export const SAMPLE_COLLECTIONS: CatalogCollection[] = [
     id: "col-new-arrivals",
     name: "New Arrivals",
     slug: "new-arrivals",
-    description: "Newly released creations from our Manila atelier crafted in solid 18K gold and VVS diamonds.",
+    description: "Newly released creations from KASÉRA crafted in solid 18K gold and VVS diamonds.",
     isFeatured: true,
     displayOrder: 1,
   },
@@ -201,7 +201,7 @@ export const SAMPLE_VTO_PRESET_MODELS: VtoPresetModel[] = [
   },
   {
     id: "model-hand-left",
-    name: "Atelier Left Hand",
+    name: "KASÉRA Left Hand",
     jewelryType: "ring",
     imageUrl: "/images/vto-model-hand.jpg",
     skinToneLabel: "Warm Neutral",
@@ -214,7 +214,7 @@ export const SAMPLE_VTO_PRESET_MODELS: VtoPresetModel[] = [
   },
   {
     id: "model-hand-right",
-    name: "Atelier Right Hand",
+    name: "KASÉRA Right Hand",
     jewelryType: "ring",
     imageUrl: "/images/vto-model-hand-right.jpg",
     skinToneLabel: "Warm Neutral",
@@ -227,7 +227,7 @@ export const SAMPLE_VTO_PRESET_MODELS: VtoPresetModel[] = [
   },
   {
     id: "model-wrist-atelier",
-    name: "Atelier Wrist Studio",
+    name: "KASÉRA Wrist Studio",
     jewelryType: "bracelet",
     imageUrl: "/images/vto-model-wrist.jpg",
     skinToneLabel: "Warm Neutral",
@@ -246,7 +246,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
     shortDescription:
       "1.20ct GIA-certified oval brilliant diamond suspended in a sculptural 18K champagne gold cathedral setting.",
     description:
-      "Hand-forged in our Manila atelier, the Lumière Oval Solitaire balances whisper-thin proportions with enduring structural integrity. A hidden gallery lets natural light illuminate every facet of the GIA-certified VVS1 diamond while sitting flush beside wedding bands.",
+      "Hand-forged for KASÉRA in Manila, the Lumière Oval Solitaire balances whisper-thin proportions with enduring structural integrity. A hidden gallery lets natural light illuminate every facet of the GIA-certified VVS1 diamond while sitting flush beside wedding bands.",
     categorySlug: "rings",
     categoryName: "Rings",
     collectionSlugs: ["wedding-collection", "luxury-collection"],
@@ -263,7 +263,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
       "Center Stone": "1.20ct Oval Brilliant Natural Diamond",
       "Color / Clarity": "F Color · VVS1 Clarity · GIA Certified",
       "Band Width": "1.8 mm tapered cathedral",
-      Origin: "Handcrafted in Makati Atelier, Philippines",
+      Origin: "Handcrafted for KASÉRA in Makati, Philippines",
     },
     isBestseller: true,
     isNewArrival: false,
@@ -283,7 +283,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
       {
         id: "img-sol-2",
         url: "/images/craftsmanship-story.jpg",
-        alt: "Artisan inspecting the Lumière diamond setting at our atelier bench",
+        alt: "Artisan inspecting the Lumière diamond setting at the KASÉRA bench",
         isPrimary: false,
       },
       {
@@ -604,8 +604,8 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
   },
   {
     id: "prod-vermeil-hinged-bangle",
-    name: "Aurelia Sculptural Hinged Bangle",
-    slug: "aurelia-sculptural-hinged-bangle",
+    name: "Kaséra Sculptural Hinged Bangle",
+    slug: "kasera-sculptural-hinged-bangle",
     skuPrefix: "AUR-BRC-BNG",
     shortDescription:
       "Architectural oval 18K champagne gold hinged bangle punctuated with flush-set brilliant diamonds.",
@@ -640,7 +640,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
       {
         id: "img-bng-1",
         url: "/images/prod-bracelet-cuff.jpg",
-        alt: "Aurelia Sculptural Hinged Bangle in 18K Champagne Gold",
+        alt: "Kaséra Sculptural Hinged Bangle in 18K Champagne Gold",
         isPrimary: true,
       },
       {
@@ -829,13 +829,13 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
   },
   {
     id: "prod-atelier-dress-watch",
-    name: "Atelier 32mm Champagne Dress Watch",
+    name: "Kaséra 32mm Champagne Dress Watch",
     slug: "atelier-32mm-champagne-dress-watch",
     skuPrefix: "AUR-WTC-32",
     shortDescription:
       "Ultra-thin 5.8mm Swiss-movement timepiece in brushed 18K gold-vermeil steel with ivory sunray dial and calfskin strap.",
     description:
-      "Distilled to pure horological calm, the Atelier 32mm Dress Watch frames a warm ivory sunray dial beneath anti-reflective sapphire glass. Paired with a quick-release sand-taupe French calfskin strap and sculpted tang buckle.",
+      "Distilled to pure horological calm, the Kaséra 32mm Dress Watch frames a warm ivory sunray dial beneath anti-reflective sapphire glass. Paired with a quick-release sand-taupe French calfskin strap and sculpted tang buckle.",
     categorySlug: "watches",
     categoryName: "Watches",
     collectionSlugs: ["luxury-collection", "new-arrivals", "gift-collection"],
@@ -852,7 +852,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
       Movement: "Swiss Ronda Slim Quartz",
       Crystal: "Anti-reflective domed sapphire",
       Strap: "16 mm Sand-Taupe French Calfskin (quick-release)",
-      Warranty: "2-Year Atelier International Warranty",
+      Warranty: "2-Year KASÉRA International Warranty",
     },
     isBestseller: false,
     isNewArrival: true,
@@ -866,7 +866,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
       {
         id: "img-wtc-1",
         url: "/images/prod-watch-atelier.jpg",
-        alt: "Atelier 32mm Champagne Dress Watch with Sand-Taupe Leather Strap",
+        alt: "Kaséra 32mm Champagne Dress Watch with Sand-Taupe Leather Strap",
         isPrimary: true,
       },
     ],
@@ -930,7 +930,7 @@ export const SAMPLE_PRODUCTS: CatalogProduct[] = [
     gemstoneSummary: "0.50ctw Natural Pavé Diamonds (F, VS1)",
     weightGrams: 2.9,
     careInstructions:
-      "Soak briefly in mild soapy water and brush lightly behind stones. Complimentary annual prong check at our Manila atelier.",
+      "Soak briefly in mild soapy water and brush lightly behind stones. Complimentary annual prong check at our Makati KASÉRA salon.",
     specifications: {
       Metal: "950 Solid Platinum (also available in 18K White Gold)",
       Diamonds: "0.50ctw F Color · VS1 Clarity Natural Diamonds",
@@ -1175,8 +1175,8 @@ export const SAMPLE_REVIEWS: CatalogReview[] = [
   {
     id: "rev-4",
     productId: "prod-vermeil-hinged-bangle",
-    productName: "Aurelia Sculptural Hinged Bangle",
-    productSlug: "aurelia-sculptural-hinged-bangle",
+    productName: "Kaséra Sculptural Hinged Bangle",
+    productSlug: "kasera-sculptural-hinged-bangle",
     authorName: "Andrea L.",
     location: "Alabang, Muntinlupa",
     rating: 5,

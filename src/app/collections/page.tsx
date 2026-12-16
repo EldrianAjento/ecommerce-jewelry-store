@@ -17,7 +17,7 @@ export default async function CollectionsIndexPage() {
       <Container>
         <div className="mb-6 max-w-3xl sm:mb-9">
           <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
-            Signature Capsules
+            KASÉRA Signature Capsules
           </p>
           <h1 className="mt-1.5 font-display text-fluid-h1 font-medium text-obsidian">
             Featured Collections

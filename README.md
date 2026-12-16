@@ -1,4 +1,4 @@
-# Aurelia Atelier — Luxury Jewelry E-Commerce & Virtual Try-On (Philippines / PHP `₱`)
+# KASÉRA — Fine Jewelry | Luxury Jewelry E-Commerce & Virtual Try-On (Philippines / PHP `₱`)
 
 A full-stack luxury fine jewelry e-commerce platform tailored for the Philippine market (`PHP ₱`), featuring a minimalist ivory, champagne, and muted gold aesthetic, an interactive split-screen catalog viewer, a browser-native Virtual Try-On Studio, real PayMongo Hosted Checkout & webhook verification, Supabase PostgreSQL with Row Level Security (RLS), and a protected Admin Dashboard.
 
@@ -6,7 +6,7 @@ A full-stack luxury fine jewelry e-commerce platform tailored for the Philippine
 
 ## Project Overview
 
-**Aurelia Atelier** delivers an end-to-end luxury shopping and operations experience:
+**KASÉRA — Fine Jewelry** (inspired by founders Kamil and Sarah) delivers an end-to-end luxury shopping and operations experience:
 
 - **Luxury Storefront & Homepage (`/`)**: Full-bleed campaign hero, filterable/sortable Best Sellers, 6 Curated Categories (Rings, Necklaces, Earrings, Bracelets, Pendants, Watches), 5 Featured Collections (New Arrivals, Everyday Essentials, Wedding, Luxury, Gift), Virtual Try-On showcase, Brand Story, Verified Customer Reviews, Newsletter Subscription, and complete client-care footer.
 - **Shop & Faceted Discovery (`/shop`, `/categories/[slug]`, `/collections/[slug]`, `/best-sellers`)**: Live, non-reloading filtering by category, collection, PHP price range, precious metal, finish/color, size, stock availability, and VTO availability, paired with 5 sorting options.

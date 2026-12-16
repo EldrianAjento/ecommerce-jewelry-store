@@ -40,7 +40,7 @@ export default async function HomePage() {
         <div className="relative min-h-[520px] w-full sm:min-h-[640px] lg:min-h-[760px] xl:min-h-[820px]">
           <Image
             src="/images/hero-campaign.jpg"
-            alt="Aurelia Atelier 18K gold South Sea pearl necklace and diamond solitaire ring in warm sunlight"
+            alt="KASÉRA — Fine Jewelry 18K gold South Sea pearl necklace and diamond solitaire ring in warm sunlight"
             fill
             priority
             sizes="100vw"
@@ -54,15 +54,16 @@ export default async function HomePage() {
           <Container className="relative z-10 flex min-h-[520px] items-center py-12 sm:min-h-[640px] sm:py-16 lg:min-h-[760px] lg:py-20 xl:min-h-[820px]">
             <FadeInSection className="max-w-3xl xl:max-w-4xl">
               <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
-                Manila Fine Jewelry Atelier
+                KASÉRA · Fine Jewelry
               </p>
               <h1 className="mt-3 font-display text-fluid-hero font-medium text-obsidian sm:mt-4">
                 Quiet Radiance, Crafted for Generations
               </h1>
               <p className="mt-4 max-w-2xl text-sm leading-relaxed text-obsidian/85 sm:mt-6 sm:text-lg">
-                Solid 18K gold, GIA-certified diamonds, and luminous Palawan
-                Golden South Sea pearls—designed with architectural restraint
-                and previewable through our Virtual Try-On Studio.
+                Inspired by founders Kamil and Sarah—solid 18K gold,
+                GIA-certified diamonds, and luminous Palawan Golden South Sea
+                pearls designed with architectural restraint and previewable in
+                our Virtual Try-On Studio.
               </p>
 
               <div className="mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
@@ -333,7 +334,7 @@ export default async function HomePage() {
             <div className="relative aspect-[4/3] overflow-hidden rounded-md border border-sand bg-champagne lg:col-span-6">
               <Image
                 src="/images/craftsmanship-story.jpg"
-                alt="Master jeweler inspecting an 18K gold diamond ring with brass calipers at our Manila atelier"
+                alt="Master jeweler inspecting an 18K gold diamond ring with brass calipers for KASÉRA Fine Jewelry"
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 className="object-cover"
@@ -342,13 +343,14 @@ export default async function HomePage() {
 
             <div className="space-y-4 sm:space-y-5 lg:col-span-6">
               <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
-                Our Craftsmanship
+                Our Story · KASÉRA
               </p>
               <h2 className="font-display text-fluid-h2 font-medium text-obsidian">
-                Small-Batch Fine Jewelry, Hand-Finished in Makati
+                Inspired by Kamil &amp; Sarah, Hand-Finished in Small Batches
               </h2>
               <p className="text-sm leading-relaxed text-taupe sm:text-base">
-                Every Aurelia piece begins with ethically refined recycled 18K
+                Born from the shared devotion of its owners, Kamil and Sarah,
+                every KASÉRA piece begins with ethically refined recycled 18K
                 gold and 950 platinum, paired with GIA-certified natural
                 diamonds and responsibly harvested Philippine Golden South Sea
                 pearls from Palawan. We produce deliberately in small batches so
@@ -463,7 +465,7 @@ export default async function HomePage() {
         <Container>
           <div className="rounded-md border border-sand bg-champagne/55 px-5 py-10 text-center sm:px-12 sm:py-14 lg:py-16">
             <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
-              Private Atelier List
+              KASÉRA Private List
             </p>
             <h2 className="mt-2 font-display text-fluid-h2 font-medium text-obsidian">
               Receive Early Access to Limited Editions
