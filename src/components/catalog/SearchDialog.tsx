@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Search, Sparkles } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import {
@@ -22,29 +23,55 @@ interface SearchDialogProps {
 }
 
 export function SearchDialog({ products }: SearchDialogProps) {
+  const router = useRouter();
   const { searchOpen, setSearchOpen } = useStore();
   const [query, setQuery] = useState("");
 
-  const results = useMemo(() => {
+  const { results, totalMatches } = useMemo(() => {
     if (!query.trim()) {
-      return products.filter((p) => p.isBestseller).slice(0, 5);
+      const bestsellers = products.filter((p) => p.isBestseller);
+      const fallback = (bestsellers.length > 0 ? bestsellers : products).slice(
+        0,
+        5
+      );
+      return { results: fallback, totalMatches: fallback.length };
     }
-    return filterAndSortCatalogProducts(products, { query }).slice(0, 6);
+    const allMatches = filterAndSortCatalogProducts(products, { query });
+    return {
+      results: allMatches.slice(0, 6),
+      totalMatches: allMatches.length,
+    };
   }, [products, query]);
 
+  function handleOpenChange(open: boolean) {
+    setSearchOpen(open);
+    if (!open) {
+      setQuery("");
+    }
+  }
+
+  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = query.trim();
+    handleOpenChange(false);
+    router.push(
+      trimmed ? `/shop?q=${encodeURIComponent(trimmed)}` : "/shop"
+    );
+  }
+
   return (
-    <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
+    <Dialog open={searchOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="w-[calc(100vw-1.5rem)] border-sand bg-ivory p-0 sm:max-w-2xl">
         <DialogHeader className="border-b border-sand px-4 py-4 text-left sm:px-6 sm:py-5">
           <DialogTitle className="font-serif text-2xl font-medium text-obsidian sm:text-3xl">
             Search KASÉRA
           </DialogTitle>
           <DialogDescription className="text-xs text-taupe sm:text-sm">
-            Search by piece name, gemstone, 18K gold, platinum, or category.
+            Search by piece name, gemstone, 18K gold, platinum, SKU, or category.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="px-4 pt-4 sm:px-6 sm:pt-5">
+        <form onSubmit={handleSearchSubmit} className="px-4 pt-4 sm:px-6 sm:pt-5">
           <div className="relative">
             <Search
               className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-taupe"
@@ -53,18 +80,19 @@ export function SearchDialog({ products }: SearchDialogProps) {
             <Input
               type="search"
               autoFocus
+              aria-label="Search KASÉRA jewelry catalog"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search solitaire rings, South Sea pearls, earrings..."
               className="h-11 border-sand bg-alabaster pl-10 text-sm text-obsidian sm:h-12 sm:text-base focus-visible:ring-gold"
             />
           </div>
-        </div>
+        </form>
 
         <div className="max-h-[55vh] overflow-y-auto px-4 py-3.5 sm:max-h-96 sm:px-6 sm:py-4">
           <p className="mb-2.5 text-xs font-medium tracking-[0.15em] text-taupe uppercase">
             {query.trim()
-              ? `Matching Pieces (${results.length})`
+              ? `Matching Pieces (${totalMatches})`
               : "Popular Searches & Best Sellers"}
           </p>
 
@@ -88,7 +116,7 @@ export function SearchDialog({ products }: SearchDialogProps) {
                   <li key={product.id}>
                     <Link
                       href={`/products/${product.slug}`}
-                      onClick={() => setSearchOpen(false)}
+                      onClick={() => handleOpenChange(false)}
                       className="flex items-center gap-3 rounded-md border border-transparent p-2 transition-colors hover:border-sand hover:bg-alabaster"
                     >
                       <div className="relative size-12 shrink-0 overflow-hidden rounded-sm border border-sand bg-champagne/40 sm:size-14">
@@ -130,14 +158,14 @@ export function SearchDialog({ products }: SearchDialogProps) {
         </div>
 
         <div className="flex items-center justify-between border-t border-sand bg-champagne/40 px-4 py-3 text-xs text-taupe sm:px-6">
-          <span>Press Esc to close</span>
+          <span>Press Enter to view all · Esc to close</span>
           <Link
             href={
               query.trim()
                 ? `/shop?q=${encodeURIComponent(query.trim())}`
                 : "/shop"
             }
-            onClick={() => setSearchOpen(false)}
+            onClick={() => handleOpenChange(false)}
             className="font-medium text-obsidian underline-offset-4 hover:underline"
           >
             View all in Shop →

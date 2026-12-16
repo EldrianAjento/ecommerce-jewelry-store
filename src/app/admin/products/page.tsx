@@ -1,11 +1,12 @@
-import { Button } from "@/components/ui/button";
-import { toggleProductFlagAction } from "@/features/admin/actions";
+import { ProductFlagToggleForm } from "@/components/admin/AdminRowControls";
+import { requireAdmin } from "@/features/auth/guards";
 import { formatPhpFromCentavos } from "@/lib/money";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export default async function AdminProductsPage() {
+  await requireAdmin();
   const supabase = await createServerSupabaseClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("products")
     .select(
       "id, name, sku_prefix, base_price_centavos, status, is_bestseller, is_new_arrival, is_vto_enabled"
@@ -22,17 +23,27 @@ export default async function AdminProductsPage() {
         </h1>
         <p className="mt-1.5 text-sm text-taupe sm:text-base">
           Manage Best Seller and New Arrival merchandising flags; every update
-          is recorded in `admin_audit_logs`.
+          is recorded in the admin audit log.
         </p>
       </div>
 
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-md border border-burgundy/40 bg-burgundy/5 p-4 text-sm text-burgundy"
+        >
+          Unable to load products from Supabase right now. Please refresh.
+        </p>
+      ) : null}
+
       <div className="overflow-x-auto rounded-md border border-sand bg-alabaster">
-        <table className="w-full min-w-[600px] text-left text-sm sm:text-base">
+        <table className="w-full min-w-[660px] text-left text-sm sm:text-base">
           <thead className="border-b border-sand bg-champagne/60 text-xs tracking-[0.14em] text-obsidian uppercase">
             <tr>
               <th className="px-4 py-3.5 sm:px-5 sm:py-4">Product</th>
               <th className="px-4 py-3.5 sm:px-5 sm:py-4">Price</th>
               <th className="px-4 py-3.5 sm:px-5 sm:py-4">Status</th>
+              <th className="px-4 py-3.5 sm:px-5 sm:py-4">Try-On</th>
               <th className="px-4 py-3.5 sm:px-5 sm:py-4">Best Seller</th>
               <th className="px-4 py-3.5 sm:px-5 sm:py-4">New Arrival</th>
             </tr>
@@ -41,11 +52,11 @@ export default async function AdminProductsPage() {
             {products.length === 0 ? (
               <tr>
                 <td
-                  colSpan={5}
+                  colSpan={6}
                   className="px-5 py-10 text-center text-sm text-taupe sm:text-base"
                 >
-                  No products in Supabase yet. Apply `supabase/migrations/` and
-                  seed your catalog.
+                  No products in Supabase yet. Apply migrations and seed your
+                  catalog.
                 </td>
               </tr>
             ) : (
@@ -65,43 +76,22 @@ export default async function AdminProductsPage() {
                   <td className="px-4 py-3.5 text-xs text-taupe uppercase sm:px-5 sm:py-4 sm:text-sm">
                     {String(p.status)}
                   </td>
-                  <td className="px-4 py-3.5 sm:px-5 sm:py-4">
-                    <form action={toggleProductFlagAction}>
-                      <input type="hidden" name="productId" value={String(p.id)} />
-                      <input type="hidden" name="field" value="is_bestseller" />
-                      <input
-                        type="hidden"
-                        name="value"
-                        value={String(!Boolean(p.is_bestseller))}
-                      />
-                      <Button
-                        type="submit"
-                        size="sm"
-                        variant="outline"
-                        className="border-sand"
-                      >
-                        {p.is_bestseller ? "Yes" : "No"}
-                      </Button>
-                    </form>
+                  <td className="px-4 py-3.5 text-xs text-taupe sm:px-5 sm:py-4">
+                    {p.is_vto_enabled ? "Enabled" : "—"}
                   </td>
                   <td className="px-4 py-3.5 sm:px-5 sm:py-4">
-                    <form action={toggleProductFlagAction}>
-                      <input type="hidden" name="productId" value={String(p.id)} />
-                      <input type="hidden" name="field" value="is_new_arrival" />
-                      <input
-                        type="hidden"
-                        name="value"
-                        value={String(!Boolean(p.is_new_arrival))}
-                      />
-                      <Button
-                        type="submit"
-                        size="sm"
-                        variant="outline"
-                        className="border-sand"
-                      >
-                        {p.is_new_arrival ? "Yes" : "No"}
-                      </Button>
-                    </form>
+                    <ProductFlagToggleForm
+                      productId={String(p.id)}
+                      field="is_bestseller"
+                      currentValue={Boolean(p.is_bestseller)}
+                    />
+                  </td>
+                  <td className="px-4 py-3.5 sm:px-5 sm:py-4">
+                    <ProductFlagToggleForm
+                      productId={String(p.id)}
+                      field="is_new_arrival"
+                      currentValue={Boolean(p.is_new_arrival)}
+                    />
                   </td>
                 </tr>
               ))

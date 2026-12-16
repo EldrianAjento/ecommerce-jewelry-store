@@ -127,7 +127,7 @@ export function CartDrawer() {
                             onClick={() =>
                               updateQuantity(item.variantId, item.quantity - 1)
                             }
-                            aria-label="Decrease quantity"
+                            aria-label={`Decrease quantity for ${item.productName}`}
                             className="flex size-8 items-center justify-center text-obsidian hover:bg-champagne"
                           >
                             <Minus className="size-3.5" aria-hidden="true" />
@@ -140,8 +140,8 @@ export function CartDrawer() {
                             onClick={() =>
                               updateQuantity(item.variantId, item.quantity + 1)
                             }
-                            disabled={item.quantity >= item.maxStock}
-                            aria-label="Increase quantity"
+                            disabled={item.quantity >= Math.min(item.maxStock, 20)}
+                            aria-label={`Increase quantity for ${item.productName}`}
                             className="flex size-8 items-center justify-center text-obsidian hover:bg-champagne disabled:opacity-40"
                           >
                             <Plus className="size-3.5" aria-hidden="true" />

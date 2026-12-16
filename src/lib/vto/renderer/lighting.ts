@@ -119,11 +119,15 @@ export function analyzeSceneLightingFromPixels(params: {
     }
   }
 
-  // 3. Measure coarse global frame luminance & global top/bottom/left/right balance
+  // 3. Measure coarse global frame luminance & unbiased top/bottom/left/right balance
   let gTop = 0;
+  let gTopCount = 0;
   let gBottom = 0;
+  let gBottomCount = 0;
   let gLeft = 0;
+  let gLeftCount = 0;
   let gRight = 0;
+  let gRightCount = 0;
   let gLum = 0;
   let gCount = 0;
   const stepX = Math.max(1, Math.floor(width / 12));
@@ -135,10 +139,20 @@ export function analyzeSceneLightingFromPixels(params: {
       const lum = luminance(c.r, c.g, c.b);
       gLum += lum;
       gCount += 1;
-      if (y < height * 0.5) gTop += lum;
-      else gBottom += lum;
-      if (x < width * 0.5) gLeft += lum;
-      else gRight += lum;
+      if (y < height * 0.5) {
+        gTop += lum;
+        gTopCount += 1;
+      } else {
+        gBottom += lum;
+        gBottomCount += 1;
+      }
+      if (x < width * 0.5) {
+        gLeft += lum;
+        gLeftCount += 1;
+      } else {
+        gRight += lum;
+        gRightCount += 1;
+      }
     }
   }
 
@@ -163,8 +177,10 @@ export function analyzeSceneLightingFromPixels(params: {
   // Key-light vector points TOWARD the brighter side of the body/scene
   const localDx = (sumRight - sumLeft) / 10;
   const localDy = (sumBottom - sumTop) / 10;
-  const globalDx = (gRight - gLeft) / Math.max(1, gCount * 0.5);
-  const globalDy = (gBottom - gTop) / Math.max(1, gCount * 0.5);
+  const globalDx =
+    gRight / Math.max(1, gRightCount) - gLeft / Math.max(1, gLeftCount);
+  const globalDy =
+    gBottom / Math.max(1, gBottomCount) - gTop / Math.max(1, gTopCount);
 
   // Gentle overhead daylight prior (-0.22, -0.58) keeps shadows physically grounded in flat light
   const rawLx = localDx * 3.8 + globalDx * 1.4 - 0.22;

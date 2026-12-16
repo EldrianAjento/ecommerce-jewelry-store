@@ -61,6 +61,7 @@ export interface CylindricalSlice {
 }
 
 function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return min;
   return Math.min(max, Math.max(min, v));
 }
 
@@ -341,8 +342,11 @@ function drawWarpedAssetToBuffer(params: {
   const natH = asset.naturalHeight;
 
   for (const s of slices) {
-    const sx = s.srcU0 * natW;
-    const sw = Math.max(0.5, (s.srcU1 - s.srcU0) * natW);
+    const sx = clamp(s.srcU0 * natW, 0, Math.max(0, natW - 0.5));
+    const sw = Math.min(
+      Math.max(0.5, natW - sx),
+      Math.max(0.5, (s.srcU1 - s.srcU0) * natW)
+    );
     const sh = overlayH * s.dstHScale;
     const yStart = padY + s.dstY0 + (overlayH - sh) * 0.5;
 
@@ -382,7 +386,15 @@ export function renderVtoFrame(params: RenderFrameParams): void {
   } = params;
 
   const ctx = canvas.getContext("2d");
-  if (!ctx || backgroundWidth <= 0 || backgroundHeight <= 0) return;
+  if (
+    !ctx ||
+    !Number.isFinite(backgroundWidth) ||
+    !Number.isFinite(backgroundHeight) ||
+    backgroundWidth <= 0 ||
+    backgroundHeight <= 0
+  ) {
+    return;
+  }
 
   const cssWidth = canvas.clientWidth || 640;
   const cssHeight = canvas.clientHeight || 800;
@@ -470,7 +482,13 @@ export function renderVtoFrame(params: RenderFrameParams): void {
     const rot = mirrorBackground
       ? -placement.rotationRad
       : placement.rotationRad;
-    const sx = (placement.scaleX ?? 1) * (placement.flipX ? -1 : 1);
+    // When selfie camera mirrors the canvas horizontally, left/right ear positions swap
+    // across the screen center, so asymmetric earrings must also flip horizontally to face naturally.
+    const effectiveFlipX =
+      mirrorBackground && placement.jewelryType === "earring"
+        ? !placement.flipX
+        : Boolean(placement.flipX);
+    const sx = (placement.scaleX ?? 1) * (effectiveFlipX ? -1 : 1);
     const sy = placement.scaleY ?? 1;
 
     // 1. Resolve per-placement Scene Lighting & Skin-Boundary Occlusion
@@ -504,8 +522,8 @@ export function renderVtoFrame(params: RenderFrameParams): void {
       lighting.keyLightX * cosNegR - lighting.keyLightY * sinNegR;
     const rawLocalLy =
       lighting.keyLightX * sinNegR + lighting.keyLightY * cosNegR;
-    // Account for horizontal mirroring (`flipX`)
-    const localLx = placement.flipX ? -rawLocalLx : rawLocalLx;
+    // Account for horizontal mirroring (`effectiveFlipX`)
+    const localLx = effectiveFlipX ? -rawLocalLx : rawLocalLx;
     const localLy = rawLocalLy;
 
     const isCylindrical =
@@ -522,17 +540,26 @@ export function renderVtoFrame(params: RenderFrameParams): void {
       : 0;
     const centerRigidSpan = placement.centerRigidSpan ?? 0;
 
-    // Allocate padded offscreen workspace so curved arches & soft shadows never clip
-    const padX = Math.ceil(Math.max(10, overlayW * 0.12));
-    const padY = Math.ceil(
-      Math.max(12, overlayW * Math.abs(archFactor) * 0.65 + overlayH * 0.16)
+    // Allocate padded offscreen workspace with uniform cap scaling so close-up Retina frames
+    // never shrink innerW/innerH to <= 0 or divide by zero.
+    const rawPadX = Math.max(10, overlayW * 0.12);
+    const rawPadY = Math.max(
+      12,
+      overlayW * Math.abs(archFactor) * 0.65 + overlayH * 0.16
     );
-    const bufW = Math.min(1152, Math.ceil(overlayW + padX * 2));
-    const bufH = Math.min(1152, Math.ceil(overlayH + padY * 2));
-    const drawScaleX = (bufW - padX * 2) / overlayW;
-    const drawScaleY = (bufH - padY * 2) / overlayH;
-    const innerW = overlayW * drawScaleX;
-    const innerH = overlayH * drawScaleY;
+    const bufScale = Math.min(
+      1,
+      1152 / (overlayW + rawPadX * 2),
+      1152 / (overlayH + rawPadY * 2)
+    );
+    const padX = Math.max(2, Math.ceil(rawPadX * bufScale));
+    const padY = Math.max(2, Math.ceil(rawPadY * bufScale));
+    const innerW = Math.max(1, overlayW * bufScale);
+    const innerH = Math.max(1, overlayH * bufScale);
+    const bufW = Math.max(padX * 2 + 1, Math.ceil(innerW + padX * 2));
+    const bufH = Math.max(padY * 2 + 1, Math.ceil(innerH + padY * 2));
+    const drawScaleX = innerW / overlayW;
+    const drawScaleY = innerH / overlayH;
 
     const metalCanvas = getMetalBuffer(bufW, bufH);
     const metalCtx = metalCanvas.getContext("2d");
@@ -835,11 +862,18 @@ export function renderVtoFrame(params: RenderFrameParams): void {
     }
 
     ctx.globalCompositeOperation = "multiply";
+    const supportsCtxFilter =
+      typeof (ctx as { filter?: unknown }).filter === "string";
 
     // Layer 1A: Razor-tight ambient-occlusion contact crease right where metal presses onto skin
     const grooveBlur = clamp(overlayW * 0.008, 0.8, 2.0);
     ctx.globalAlpha = placement.opacity * (isCylindrical ? 0.54 : 0.36);
-    ctx.filter = `blur(${grooveBlur.toFixed(1)}px)`;
+    if (supportsCtxFilter) {
+      ctx.filter = `blur(${grooveBlur.toFixed(1)}px)`;
+    } else {
+      ctx.shadowColor = buildWarmSkinShadowRgba(lighting.skinRgb, 0.7);
+      ctx.shadowBlur = grooveBlur * 1.4;
+    }
     ctx.drawImage(
       shadowCanvas,
       anchorDrawLeft + tightShiftX * 0.55,
@@ -851,7 +885,11 @@ export function renderVtoFrame(params: RenderFrameParams): void {
     // Layer 1B: Tight warm contact shadow directly beneath the curved rim
     const contactBlur = clamp(overlayW * 0.018, 1.5, 4.2);
     ctx.globalAlpha = placement.opacity * (isCylindrical ? 0.34 : 0.26);
-    ctx.filter = `blur(${contactBlur.toFixed(1)}px)`;
+    if (supportsCtxFilter) {
+      ctx.filter = `blur(${contactBlur.toFixed(1)}px)`;
+    } else {
+      ctx.shadowBlur = contactBlur * 1.4;
+    }
     ctx.drawImage(
       shadowCanvas,
       anchorDrawLeft + tightShiftX * 1.15,
@@ -867,7 +905,11 @@ export function renderVtoFrame(params: RenderFrameParams): void {
       11.5
     );
     ctx.globalAlpha = placement.opacity * (isCylindrical ? 0.25 : 0.2);
-    ctx.filter = `blur(${castBlur.toFixed(1)}px)`;
+    if (supportsCtxFilter) {
+      ctx.filter = `blur(${castBlur.toFixed(1)}px)`;
+    } else {
+      ctx.shadowBlur = castBlur * 1.25;
+    }
     ctx.drawImage(
       shadowCanvas,
       anchorDrawLeft + castShiftX,
@@ -877,7 +919,8 @@ export function renderVtoFrame(params: RenderFrameParams): void {
     );
 
     // Layer 3: Localized elevation shadow beneath raised solitaire diamond / pearl / piercing post
-    ctx.filter = "none";
+    if (supportsCtxFilter) ctx.filter = "none";
+    ctx.shadowBlur = 0;
     if (placement.raisedSetting) {
       const rX = overlayW * (0.5 - placement.anchorX) + castShiftX * 0.7;
       const rY =
@@ -933,9 +976,37 @@ export function renderVtoFrame(params: RenderFrameParams): void {
 export function exportCanvasSnapshot(
   canvas: HTMLCanvasElement,
   filename: string
-): void {
-  const link = document.createElement("a");
-  link.download = filename;
-  link.href = canvas.toDataURL("image/png");
-  link.click();
+): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    try {
+      const triggerDownload = (href: string, revokeAfter: boolean) => {
+        const link = document.createElement("a");
+        link.download = filename;
+        link.href = href;
+        link.style.display = "none";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        if (revokeAfter) {
+          setTimeout(() => URL.revokeObjectURL(href), 1500);
+        }
+        resolve(true);
+      };
+
+      if (typeof canvas.toBlob === "function") {
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            resolve(false);
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          triggerDownload(url, true);
+        }, "image/png");
+      } else {
+        triggerDownload(canvas.toDataURL("image/png"), false);
+      }
+    } catch {
+      resolve(false);
+    }
+  });
 }

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ShopCatalogView } from "@/components/catalog/ShopCatalogView";
 import { Container } from "@/components/layout/Container";
@@ -9,6 +10,19 @@ import {
 
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
+}
+
+export async function generateMetadata({
+  params,
+}: CategoryPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const categories = await getCategories();
+  const category = categories.find((c) => c.slug === slug);
+  if (!category) return { title: "Category Not Found" };
+  return {
+    title: category.name,
+    description: category.description,
+  };
 }
 
 export default async function CategoryDetailPage({ params }: CategoryPageProps) {

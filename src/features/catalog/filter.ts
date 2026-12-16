@@ -8,7 +8,28 @@ export function filterAndSortCatalogProducts(
   products: readonly CatalogProduct[],
   filters: CatalogFilterParams
 ): CatalogProduct[] {
-  const q = filters.query?.trim().toLowerCase() ?? "";
+  const tokens = (filters.query ?? "")
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  const hasMaterial = Boolean(filters.material && filters.material !== "all");
+  const hasColor = Boolean(filters.color && filters.color !== "all");
+  const hasSize = Boolean(filters.size && filters.size !== "all");
+  const hasMinPrice = typeof filters.minPriceCentavos === "number";
+  const hasMaxPrice = typeof filters.maxPriceCentavos === "number";
+  const hasVariantFilter =
+    hasMaterial ||
+    hasColor ||
+    hasSize ||
+    hasMinPrice ||
+    hasMaxPrice ||
+    Boolean(filters.inStockOnly);
+
+  const materialQuery = filters.material?.toLowerCase() ?? "";
+  const colorQuery = filters.color?.toLowerCase() ?? "";
+  const sizeQuery = filters.size?.toLowerCase() ?? "";
 
   const filtered = products.filter((product) => {
     if (filters.category && filters.category !== "all") {
@@ -23,47 +44,40 @@ export function filterAndSortCatalogProducts(
       if (product.jewelryType !== filters.jewelryType) return false;
     }
 
-    if (filters.material && filters.material !== "all") {
-      const m = filters.material.toLowerCase();
-      const matchesMaterial =
-        product.materialSummary.toLowerCase().includes(m) ||
-        product.variants.some((v) => v.metalType.toLowerCase() === m);
-      if (!matchesMaterial) return false;
-    }
+    if (hasVariantFilter) {
+      // Match compound variant facets on the SAME variant so impossible combinations
+      // (e.g., Platinum + Size 7 when only White Gold has Size 7) are not falsely matched.
+      const productMaterialMatch =
+        hasMaterial &&
+        product.materialSummary.toLowerCase().includes(materialQuery);
 
-    if (filters.color && filters.color !== "all") {
-      const c = filters.color.toLowerCase();
-      const matchesColor = product.variants.some(
-        (v) => v.color.toLowerCase() === c
-      );
-      if (!matchesColor) return false;
-    }
+      const hasMatchingVariant = product.variants.some((v) => {
+        if (
+          hasMaterial &&
+          v.metalType.toLowerCase() !== materialQuery &&
+          !productMaterialMatch
+        ) {
+          return false;
+        }
+        if (hasColor && v.color.toLowerCase() !== colorQuery) {
+          return false;
+        }
+        if (hasSize && v.sizeLabel.toLowerCase() !== sizeQuery) {
+          return false;
+        }
+        if (hasMinPrice && v.priceCentavos < (filters.minPriceCentavos as number)) {
+          return false;
+        }
+        if (hasMaxPrice && v.priceCentavos > (filters.maxPriceCentavos as number)) {
+          return false;
+        }
+        if (filters.inStockOnly && getAvailableStock(v) <= 0) {
+          return false;
+        }
+        return true;
+      });
 
-    if (filters.size && filters.size !== "all") {
-      const s = filters.size.toLowerCase();
-      const matchesSize = product.variants.some(
-        (v) => v.sizeLabel.toLowerCase() === s
-      );
-      if (!matchesSize) return false;
-    }
-
-    if (
-      typeof filters.minPriceCentavos === "number" &&
-      product.basePriceCentavos < filters.minPriceCentavos
-    ) {
-      return false;
-    }
-
-    if (
-      typeof filters.maxPriceCentavos === "number" &&
-      product.basePriceCentavos > filters.maxPriceCentavos
-    ) {
-      return false;
-    }
-
-    if (filters.inStockOnly) {
-      const hasStock = product.variants.some((v) => getAvailableStock(v) > 0);
-      if (!hasStock) return false;
+      if (!hasMatchingVariant) return false;
     }
 
     if (filters.bestsellersOnly && !product.isBestseller) {
@@ -78,19 +92,24 @@ export function filterAndSortCatalogProducts(
       return false;
     }
 
-    if (q) {
+    if (tokens.length > 0) {
       const haystack = [
         product.name,
+        product.skuPrefix,
         product.shortDescription,
         product.categoryName,
         product.materialSummary,
         product.gemstoneSummary,
-        ...product.variants.map((v) => `${v.title} ${v.color} ${v.metalType}`),
+        ...product.variants.map(
+          (v) => `${v.sku} ${v.title} ${v.color} ${v.metalType} ${v.sizeLabel}`
+        ),
       ]
         .join(" ")
         .toLowerCase();
 
-      if (!haystack.includes(q)) return false;
+      if (!tokens.every((token) => haystack.includes(token))) {
+        return false;
+      }
     }
 
     return true;
@@ -146,8 +165,10 @@ export function extractCatalogFacets(products: readonly CatalogProduct[]) {
   }
 
   return {
-    materials: Array.from(materials).sort(),
-    colors: Array.from(colors).sort(),
-    sizes: Array.from(sizes).sort(),
+    materials: Array.from(materials).sort((a, b) => a.localeCompare(b)),
+    colors: Array.from(colors).sort((a, b) => a.localeCompare(b)),
+    sizes: Array.from(sizes).sort((a, b) =>
+      a.localeCompare(b, undefined, { numeric: true })
+    ),
   };
 }

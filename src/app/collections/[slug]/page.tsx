@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ShopCatalogView } from "@/components/catalog/ShopCatalogView";
 import { Container } from "@/components/layout/Container";
@@ -9,6 +10,19 @@ import {
 
 interface CollectionPageProps {
   params: Promise<{ slug: string }>;
+}
+
+export async function generateMetadata({
+  params,
+}: CollectionPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const collections = await getCollections();
+  const collection = collections.find((c) => c.slug === slug);
+  if (!collection) return { title: "Collection Not Found" };
+  return {
+    title: collection.name,
+    description: collection.description,
+  };
 }
 
 export default async function CollectionDetailPage({

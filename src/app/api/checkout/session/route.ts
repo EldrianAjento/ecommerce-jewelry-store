@@ -7,7 +7,9 @@ import {
 } from "@/features/checkout/pricing";
 import { isSupabaseClientEnvConfigured } from "@/lib/env";
 import { getServerEnv } from "@/lib/env.server";
+import { formatPhpFromCentavos } from "@/lib/money";
 import { createPayMongoCheckoutSession } from "@/lib/paymongo/checkout";
+import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -22,13 +24,37 @@ function generateOrderNumber(): string {
 
 /**
  * Real server-authoritative checkout endpoint:
- * 1. Validates payload strictly with Zod.
- * 2. Recomputes variant prices, shipping fees, and coupon discounts from PostgreSQL.
- * 3. Atomically reserves stock via `create_order_with_stock_reservation` RPC.
- * 4. Creates a live/test PayMongo Hosted Checkout Session (`POST /v1/checkout_sessions`).
- * Never simulates payment success and never accepts client-supplied prices.
+ * 1. Enforces per-IP rate limiting to prevent reservation DoS.
+ * 2. Validates payload strictly with Zod.
+ * 3. Recomputes variant prices, shipping fees, and full coupon eligibility from PostgreSQL.
+ * 4. Atomically reserves stock via `create_order_with_stock_reservation` RPC with safe idempotency handling.
+ * 5. Creates (or reuses) a live/test PayMongo Hosted Checkout Session (`POST /v1/checkout_sessions`).
  */
 export async function POST(request: NextRequest) {
+  const serverEnv = getServerEnv();
+  const clientIp = extractClientIp(request.headers);
+  const rate = await checkRateLimit({
+    namespace: "checkout-session",
+    key: clientIp,
+    limit: 12,
+    windowMs: 15 * 60 * 1000,
+    upstashUrl: serverEnv.UPSTASH_REDIS_REST_URL,
+    upstashToken: serverEnv.UPSTASH_REDIS_REST_TOKEN,
+  });
+
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        error:
+          "Too many checkout attempts from this connection. Please wait a few minutes and try again.",
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      }
+    );
+  }
+
   let rawJson: unknown;
   try {
     rawJson = await request.json();
@@ -45,13 +71,11 @@ export async function POST(request: NextRequest) {
       {
         error:
           parsed.error.issues[0]?.message ?? "Please review your shipping details.",
-        issues: parsed.error.issues,
       },
       { status: 400 }
     );
   }
 
-  const serverEnv = getServerEnv();
   if (
     !isSupabaseClientEnvConfigured() ||
     !serverEnv.SUPABASE_SERVICE_ROLE_KEY ||
@@ -60,7 +84,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "Checkout payment gateway is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, and PAYMONGO_SECRET_KEY to `.env.local` to process real PayMongo transactions.",
+          process.env.NODE_ENV === "production"
+            ? "Online checkout is temporarily unavailable. Please contact KASÉRA concierge."
+            : "Checkout payment gateway is not configured yet. Configure Supabase and PayMongo keys in your local environment to process real PayMongo transactions.",
         code: "PAYMENT_GATEWAY_UNCONFIGURED",
       },
       { status: 503 }
@@ -77,6 +103,42 @@ export async function POST(request: NextRequest) {
     } = await supabase.auth.getUser();
 
     const admin = createAdminSupabaseClient();
+
+    // Check if an order already exists for this idempotencyKey before re-running logic
+    const { data: existingOrder } = await admin
+      .from("orders")
+      .select("id, order_number, status, total_centavos")
+      .eq("idempotency_key", idempotencyKey)
+      .maybeSingle();
+
+    if (existingOrder) {
+      if (String(existingOrder.status) !== "pending_payment") {
+        return NextResponse.json(
+          {
+            error:
+              "Your previous checkout attempt has expired or closed. Please click Pay again to start a fresh session.",
+            code: "STALE_IDEMPOTENCY_KEY",
+          },
+          { status: 409 }
+        );
+      }
+
+      const { data: existingPayment } = await admin
+        .from("payments")
+        .select("checkout_url")
+        .eq("order_id", String(existingOrder.id))
+        .eq("status", "pending")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (existingPayment?.checkout_url) {
+        return NextResponse.json({
+          orderNumber: String(existingOrder.order_number),
+          checkoutUrl: String(existingPayment.checkout_url),
+        });
+      }
+    }
 
     // Fetch authoritative shipping zone
     const { data: zoneRow, error: zoneError } = await admin
@@ -97,7 +159,7 @@ export async function POST(request: NextRequest) {
     const variantIds = items.map((i) => i.variantId);
     const { data: variantRows, error: variantError } = await admin
       .from("product_variants")
-      .select("id, sku, title, price_centavos, products ( name )")
+      .select("id, sku, title, price_centavos, is_active, products ( name, status )")
       .in("id", variantIds);
 
     if (variantError || !variantRows || variantRows.length !== variantIds.length) {
@@ -146,34 +208,89 @@ export async function POST(request: NextRequest) {
       subtotalCentavos
     );
 
-    // Server-side coupon validation
+    // Strict server-side coupon validation (never silently drop a user-supplied invalid coupon)
     let discountCentavos = 0;
     let verifiedCouponCode: string | null = null;
     if (couponCode && couponCode.trim()) {
       const normalized = couponCode.trim().toUpperCase();
-      const { data: couponRow } = await admin
+      const { data: couponRow, error: couponError } = await admin
         .from("coupons")
         .select("*")
         .eq("code", normalized)
         .eq("is_active", true)
-        .single();
+        .maybeSingle();
 
-      if (couponRow) {
-        discountCentavos = calculateCouponDiscountCentavos(subtotalCentavos, {
-          discountType: String(couponRow.discount_type) as
-            | "percent"
-            | "fixed_centavos",
-          discountValue: Number(couponRow.discount_value),
-          minOrderCentavos: Number(couponRow.min_order_centavos ?? 0),
-          maxDiscountCentavos:
-            couponRow.max_discount_centavos !== null
-              ? Number(couponRow.max_discount_centavos)
-              : null,
-        });
-        if (discountCentavos > 0) {
-          verifiedCouponCode = normalized;
-        }
+      if (couponError || !couponRow) {
+        return NextResponse.json(
+          { error: `Privilege code "${normalized}" is invalid or no longer active.` },
+          { status: 400 }
+        );
       }
+
+      const now = new Date();
+      if (couponRow.starts_at && new Date(String(couponRow.starts_at)) > now) {
+        return NextResponse.json(
+          { error: `Privilege code "${normalized}" is not active yet.` },
+          { status: 400 }
+        );
+      }
+      if (couponRow.expires_at && new Date(String(couponRow.expires_at)) < now) {
+        return NextResponse.json(
+          { error: `Privilege code "${normalized}" has expired.` },
+          { status: 400 }
+        );
+      }
+      if (
+        couponRow.usage_limit !== null &&
+        Number(couponRow.used_count ?? 0) >= Number(couponRow.usage_limit)
+      ) {
+        return NextResponse.json(
+          { error: `Privilege code "${normalized}" has reached its redemption limit.` },
+          { status: 400 }
+        );
+      }
+
+      const minOrderCentavos = Number(couponRow.min_order_centavos ?? 0);
+      if (subtotalCentavos < minOrderCentavos) {
+        return NextResponse.json(
+          {
+            error: `Minimum order of ${formatPhpFromCentavos(minOrderCentavos)} is required for "${normalized}".`,
+          },
+          { status: 400 }
+        );
+      }
+
+      discountCentavos = calculateCouponDiscountCentavos(subtotalCentavos, {
+        discountType: String(couponRow.discount_type) as
+          | "percent"
+          | "fixed_centavos",
+        discountValue: Number(couponRow.discount_value),
+        minOrderCentavos,
+        maxDiscountCentavos:
+          couponRow.max_discount_centavos !== null
+            ? Number(couponRow.max_discount_centavos)
+            : null,
+      });
+
+      if (discountCentavos <= 0) {
+        return NextResponse.json(
+          { error: `Privilege code "${normalized}" cannot be applied to this bag.` },
+          { status: 400 }
+        );
+      }
+      verifiedCouponCode = normalized;
+    }
+
+    const expectedTotalCentavos =
+      subtotalCentavos + shippingFeeCentavos - discountCentavos;
+    if (expectedTotalCentavos < 100) {
+      return NextResponse.json(
+        {
+          error:
+            "Order total must be at least ₱1.00 for online settlement. Please review your bag or contact concierge.",
+        },
+        { status: 400 }
+      );
     }
 
     const orderNumber = generateOrderNumber();
@@ -208,10 +325,20 @@ export async function POST(request: NextRequest) {
     );
 
     if (rpcError || !Array.isArray(rpcRows) || rpcRows.length === 0) {
-      const msg = rpcError?.message ?? "Unable to reserve inventory.";
-      const isStockConflict = msg.includes("INSUFFICIENT_STOCK");
+      const rawMsg = rpcError?.message ?? "";
+      const isStockConflict = rawMsg.includes("INSUFFICIENT_STOCK");
+      if (!isStockConflict) {
+        console.error("[Checkout Session] Reservation RPC failed:", {
+          code: rpcError?.code,
+          message: rawMsg,
+        });
+      }
       return NextResponse.json(
-        { error: msg },
+        {
+          error: isStockConflict
+            ? "One or more selected pieces no longer have enough available stock. Please adjust your bag quantities."
+            : "Unable to reserve inventory for your order. Please review your bag and try again.",
+        },
         { status: isStockConflict ? 409 : 400 }
       );
     }
@@ -224,71 +351,98 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Build PayMongo line items matching exact server total (shipping line if > 0; net line if discounted)
-    const checkoutLineItems =
-      created.discount_centavos > 0
-        ? [
-            {
-              name: `KASÉRA — Fine Jewelry Order ${created.order_number} (incl. ${verifiedCouponCode ?? "privilege"} & insured courier)`,
-              amount: Number(created.total_centavos),
-              currency: "PHP" as const,
-              quantity: 1,
-            },
-          ]
-        : [
-            ...payMongoItems,
-            ...(created.shipping_fee_centavos > 0
-              ? [
-                  {
-                    name: shippingMethod,
-                    amount: Number(created.shipping_fee_centavos),
-                    currency: "PHP" as const,
-                    quantity: 1,
-                  },
-                ]
-              : []),
-          ];
+    // Build PayMongo line items matching exact server-computed total
+    const createdTotalCentavos = Number(created.total_centavos);
+    const createdSubtotalCentavos = Number(created.subtotal_centavos);
+    const createdShippingCentavos = Number(created.shipping_fee_centavos);
+    const useConsolidatedLine =
+      Number(created.discount_centavos) > 0 ||
+      createdSubtotalCentavos !== subtotalCentavos;
+
+    const checkoutLineItems = useConsolidatedLine
+      ? [
+          {
+            name: `KASÉRA — Fine Jewelry Order ${created.order_number}${verifiedCouponCode ? ` (incl. ${verifiedCouponCode})` : ""}`,
+            amount: createdTotalCentavos,
+            currency: "PHP" as const,
+            quantity: 1,
+          },
+        ]
+      : [
+          ...payMongoItems,
+          ...(createdShippingCentavos > 0
+            ? [
+                {
+                  name: shippingMethod,
+                  amount: createdShippingCentavos,
+                  currency: "PHP" as const,
+                  quantity: 1,
+                },
+              ]
+            : []),
+        ];
 
     try {
       const session = await createPayMongoCheckoutSession({
-        orderNumber: created.order_number,
-        orderId: created.order_id,
+        orderNumber: String(created.order_number),
+        orderId: String(created.order_id),
         customerName: address.recipientName,
         customerEmail: address.email,
         customerPhone: address.phone,
         lineItems: checkoutLineItems,
-        totalCentavos: Number(created.total_centavos),
+        totalCentavos: createdTotalCentavos,
         guestLookupToken,
+        idempotencyKey,
       });
 
-      await admin.from("payments").insert({
+      const { error: paymentInsertError } = await admin.from("payments").insert({
         order_id: created.order_id,
         provider: "paymongo",
         paymongo_checkout_session_id: session.checkoutSessionId,
         paymongo_payment_intent_id: session.paymentIntentId,
-        amount_centavos: Number(created.total_centavos),
+        amount_centavos: createdTotalCentavos,
         currency: "PHP",
         status: "pending",
         checkout_url: session.checkoutUrl,
       });
+
+      if (paymentInsertError) {
+        throw new Error(
+          `Failed to persist pending payment record: ${paymentInsertError.message}`
+        );
+      }
 
       return NextResponse.json({
         orderNumber: created.order_number,
         checkoutUrl: session.checkoutUrl,
       });
     } catch (payMongoError) {
-      // Roll back stock reservation immediately if PayMongo API is unreachable
-      await admin.rpc("release_order_reservation", {
-        p_order_id: created.order_id,
-        p_reason: "failed",
-      });
+      // Roll back stock reservation immediately if PayMongo or payment record insert fails
+      const { error: rollbackError } = await admin.rpc(
+        "release_order_reservation",
+        {
+          p_order_id: created.order_id,
+          p_reason: "failed",
+        }
+      );
+      if (rollbackError) {
+        console.error("[Checkout Session] Rollback RPC failed:", {
+          orderId: created.order_id,
+          message: rollbackError.message,
+        });
+      }
       throw payMongoError;
     }
   } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Unexpected error creating PayMongo checkout session.";
-    return NextResponse.json({ error: message }, { status: 502 });
+    console.error("[Checkout Session] Unhandled checkout error:", {
+      message: error instanceof Error ? error.message : "Unknown error",
+    });
+    return NextResponse.json(
+      {
+        error:
+          "Unable to start your PayMongo checkout session right now. Please try again shortly.",
+      },
+      { status: 502 }
+    );
   }
 }

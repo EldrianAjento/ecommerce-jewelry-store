@@ -52,8 +52,10 @@ import {
   stopCameraStream,
 } from "@/lib/vto/camera";
 import {
+  disposeLandmarkers,
   getFaceLandmarker,
   getHandLandmarker,
+  getNextMonotonicVideoTimestamp,
   getPoseLandmarker,
 } from "@/lib/vto/mediapipe/loader";
 import { TransformSmoother } from "@/lib/vto/positioning/smoothing";
@@ -163,9 +165,10 @@ export function TryOnStudio({
   );
   const [mode, setMode] = useState<VtoMode>("model");
   const [selectedModelId, setSelectedModelId] = useState<string>("");
-  const [adjustment, setAdjustment] = useState<VtoManualAdjustment>(
-    DEFAULT_VTO_ADJUSTMENT
-  );
+  const [adjustment, setAdjustment] = useState<VtoManualAdjustment>(() => ({
+    ...DEFAULT_VTO_ADJUSTMENT,
+    selectedFinger: initialProduct?.vtoConfig?.defaultFinger ?? "ring",
+  }));
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
   const [downloadConsent, setDownloadConsent] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -188,6 +191,9 @@ export function TryOnStudio({
   // Uploaded photo & cached raw MediaPipe landmarks so product/finger changes never re-upload or use stale overlays
   const uploadedPhotoRef = useRef<HTMLImageElement | null>(null);
   const photoLandmarksRef = useRef<CachedPhotoLandmarks>({});
+  const photoUploadIdRef = useRef(0);
+  const photoRenderSeqRef = useRef(0);
+  const modeRef = useRef<VtoMode>(mode);
   const staticFrameProbeRef = useRef<{
     key: string;
     buffer: SampledFrameBuffer | null;
@@ -195,6 +201,40 @@ export function TryOnStudio({
   const lightingTrackerRef = useRef<SceneLightingTracker>(
     new SceneLightingTracker()
   );
+
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  const [prevInitialSlug, setPrevInitialSlug] = useState(initialProductSlug);
+  if (initialProductSlug !== prevInitialSlug) {
+    setPrevInitialSlug(initialProductSlug);
+    if (initialProductSlug) {
+      const match = vtoProducts.find((p) => p.slug === initialProductSlug);
+      if (match && match.vtoConfig) {
+        setActiveCategory(match.vtoConfig.jewelryType);
+        setSelectedProductId(match.id);
+        const preferred =
+          match.variants.find((v) => v.isDefault && getAvailableStock(v) > 0) ??
+          match.variants.find((v) => getAvailableStock(v) > 0) ??
+          match.variants[0];
+        setSelectedVariantId(preferred?.id ?? "");
+        if (match.vtoConfig.defaultFinger) {
+          setAdjustment((prev) => ({
+            ...prev,
+            selectedFinger: match.vtoConfig?.defaultFinger ?? prev.selectedFinger,
+          }));
+        }
+      }
+    }
+  }
+
+  // Release MediaPipe WebGL/WASM contexts when leaving the Virtual Try-On Studio
+  useEffect(() => {
+    return () => {
+      void disposeLandmarkers();
+    };
+  }, []);
 
   // Live camera refs (decoupled from React render cycle to prevent 20Hz re-renders & camera restarts)
   const smootherMapRef = useRef<Map<string, TransformSmoother>>(new Map());
@@ -448,7 +488,14 @@ export function TryOnStudio({
           hint: "Static model preview (not live camera). Switch to Upload Photo or Live Camera to try on yourself.",
         });
       } catch {
-        // Non-fatal cancellation
+        if (!cancelled) {
+          updateTelemetrySafe({
+            mode: "model",
+            trackingState: "idle",
+            label: "Studio Model Preview · Asset Load Error",
+            hint: "Unable to load preview imagery. Refresh or choose another piece.",
+          });
+        }
       }
     }
 
@@ -465,23 +512,43 @@ export function TryOnStudio({
     updateTelemetrySafe,
   ]);
 
-  // MODE 2: Client-Side Uploaded Photo Mode (caches raw MediaPipe landmarks per photo!)
+  // MODE 2: Client-Side Uploaded Photo Mode (caches raw MediaPipe landmarks per photo with async cancellation!)
   const runPhotoRender = useCallback(
-    async (img: HTMLImageElement, config: VtoAssetConfig) => {
+    async (
+      img: HTMLImageElement,
+      config: VtoAssetConfig,
+      uploadId: number,
+      isCancelled: () => boolean
+    ) => {
       if (!canvasRef.current) return;
+      const renderSeq = ++photoRenderSeqRef.current;
+      const isStale = () =>
+        isCancelled() ||
+        renderSeq !== photoRenderSeqRef.current ||
+        modeRef.current !== "photo" ||
+        uploadedPhotoRef.current !== img ||
+        photoUploadIdRef.current !== uploadId;
 
-      const primaryAsset = await loadCorsImage(config.primaryAssetUrl);
-      assetImagesRef.current.set(config.primaryAssetUrl, primaryAsset);
-      if (config.secondaryAssetUrl) {
-        const sec = await loadCorsImage(config.secondaryAssetUrl);
-        assetImagesRef.current.set(config.secondaryAssetUrl, sec);
+      try {
+        const primaryAsset = await loadCorsImage(config.primaryAssetUrl);
+        if (isStale()) return;
+        assetImagesRef.current.set(config.primaryAssetUrl, primaryAsset);
+        if (config.secondaryAssetUrl) {
+          const sec = await loadCorsImage(config.secondaryAssetUrl);
+          if (isStale()) return;
+          assetImagesRef.current.set(config.secondaryAssetUrl, sec);
+        }
+      } catch {
+        if (!isStale()) {
+          setPhotoError("Unable to load jewelry overlay image. Please try another piece.");
+        }
+        return;
       }
 
       const frameAspect =
         img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
       const cache = photoLandmarksRef.current;
 
-      // Immediately show uploaded photo preview while running missing landmark detectors
       const needsFace =
         (config.jewelryType === "earring" ||
           config.jewelryType === "necklace") &&
@@ -494,7 +561,10 @@ export function TryOnStudio({
         (config.jewelryType === "ring" || config.jewelryType === "bracelet") &&
         !cache.hasAttemptedHand;
 
+      let detectorLoadFailed = false;
+
       if (needsFace || needsPose || needsHand) {
+        if (!canvasRef.current || isStale()) return;
         renderVtoFrame({
           canvas: canvasRef.current,
           backgroundSource: img,
@@ -514,34 +584,52 @@ export function TryOnStudio({
           hint: "Running MediaPipe inside your browser — your photograph never leaves this device.",
         });
 
-        try {
-          if (needsFace) {
-            const det = await getFaceLandmarker("IMAGE");
-            const res = det.detect(img);
-            cache.face = res.faceLandmarks?.[0];
-            cache.hasAttemptedFace = true;
-          }
-          if (needsPose) {
-            const det = await getPoseLandmarker("IMAGE");
-            const res = det.detect(img);
-            cache.pose = res.landmarks?.[0];
-            cache.hasAttemptedPose = true;
-          }
-          if (needsHand) {
-            const det = await getHandLandmarker("IMAGE");
-            const res = det.detect(img);
-            cache.hands = res.landmarks ?? [];
-            cache.handedness = (res.handedness ?? []).map(
-              (h) => h[0]?.categoryName ?? "Unknown"
-            );
-            cache.hasAttemptedHand = true;
-          }
-        } catch {
-          if (needsFace) cache.hasAttemptedFace = true;
-          if (needsPose) cache.hasAttemptedPose = true;
-          if (needsHand) cache.hasAttemptedHand = true;
+        // Mark attempted upfront so slider moves during load don't launch duplicate detections
+        if (needsFace) cache.hasAttemptedFace = true;
+        if (needsPose) cache.hasAttemptedPose = true;
+        if (needsHand) cache.hasAttemptedHand = true;
+
+        const tasks: Array<Promise<void>> = [];
+        if (needsFace) {
+          tasks.push(
+            getFaceLandmarker("IMAGE").then((det) => {
+              if (isStale()) return;
+              const res = det.detect(img);
+              cache.face = res.faceLandmarks?.[0];
+            })
+          );
+        }
+        if (needsPose) {
+          tasks.push(
+            getPoseLandmarker("IMAGE").then((det) => {
+              if (isStale()) return;
+              const res = det.detect(img);
+              cache.pose = res.landmarks?.[0];
+            })
+          );
+        }
+        if (needsHand) {
+          tasks.push(
+            getHandLandmarker("IMAGE").then((det) => {
+              if (isStale()) return;
+              const res = det.detect(img);
+              cache.hands = res.landmarks ?? [];
+              cache.handedness = (res.handedness ?? []).map(
+                (h) => h[0]?.categoryName ?? "Unknown"
+              );
+            })
+          );
+        }
+
+        const settled = await Promise.allSettled(tasks);
+        if (isStale()) return;
+
+        if (settled.some((r) => r.status === "rejected")) {
+          detectorLoadFailed = true;
         }
       }
+
+      if (isStale() || !canvasRef.current) return;
 
       // Solve fresh placements directly from cached raw landmarks for current product & finger
       const manual = adjustmentRef.current;
@@ -573,8 +661,8 @@ export function TryOnStudio({
         ? solved
         : [buildManualFallbackPlacement(config, manual)];
 
-      if (!canvasRef.current) return;
-      const photoKey = `photo:${img.src.slice(0, 64)}:${img.naturalWidth}x${img.naturalHeight}`;
+      // Key frame lighting/skin-occlusion buffer strictly on monotonic upload ID (never JPEG header prefix)
+      const photoKey = `photo:${uploadId}:${img.naturalWidth}x${img.naturalHeight}`;
       if (staticFrameProbeRef.current.key !== photoKey) {
         staticFrameProbeRef.current = {
           key: photoKey,
@@ -606,10 +694,14 @@ export function TryOnStudio({
         trackingState: detected ? "landmarks-detected" : "manual-fallback",
         label: detected
           ? "Photo Mode · Landmarks Fitted (Browser-Local)"
-          : "Photo Mode · Landmarks Not Detected — Manual Positioning Active",
+          : detectorLoadFailed
+            ? "Photo Mode · Tracker Model Unavailable — Manual Fit Active"
+            : "Photo Mode · Landmarks Not Detected — Manual Positioning Active",
         hint: detected
           ? "Switch jewelry pieces or fine-tune with sliders without re-uploading. Your photo stays local."
-          : "Could not reliably detect the required body landmarks in this photo. Adjust position manually or upload a clearer front-lit photo.",
+          : detectorLoadFailed
+            ? "Could not download the MediaPipe landmark model. Use the manual fit sliders below to position the piece."
+            : "Could not reliably detect the required body landmarks in this photo. Adjust position manually or upload a clearer front-lit photo.",
       });
     },
     [updateTelemetrySafe]
@@ -617,7 +709,16 @@ export function TryOnStudio({
 
   useEffect(() => {
     if (mode !== "photo" || !uploadedPhotoRef.current || !vtoAssetConfig) return;
-    void runPhotoRender(uploadedPhotoRef.current, vtoAssetConfig);
+    let cancelled = false;
+    void runPhotoRender(
+      uploadedPhotoRef.current,
+      vtoAssetConfig,
+      photoUploadIdRef.current,
+      () => cancelled
+    );
+    return () => {
+      cancelled = true;
+    };
   }, [mode, vtoAssetConfig, adjustment, resizeTick, runPhotoRender]);
 
   async function handlePhotoUpload(event: ChangeEvent<HTMLInputElement>) {
@@ -629,8 +730,10 @@ export function TryOnStudio({
 
     try {
       const sanitizedImg = await loadSanitizedLocalPhoto(file);
+      photoUploadIdRef.current += 1;
       uploadedPhotoRef.current = sanitizedImg;
       photoLandmarksRef.current = {};
+      staticFrameProbeRef.current = { key: "", buffer: null };
       setHasUploadedPhoto(true);
       setMode("photo");
       setAdjustment((prev) => ({
@@ -647,11 +750,16 @@ export function TryOnStudio({
   }
 
   function handleRemovePhoto() {
+    photoRenderSeqRef.current += 1;
     uploadedPhotoRef.current = null;
     photoLandmarksRef.current = {};
+    staticFrameProbeRef.current = { key: "", buffer: null };
     setHasUploadedPhoto(false);
     setPhotoError(null);
-    setAdjustment(DEFAULT_VTO_ADJUSTMENT);
+    setAdjustment((prev) => ({
+      ...DEFAULT_VTO_ADJUSTMENT,
+      selectedFinger: prev.selectedFinger,
+    }));
     setMode("model");
   }
 
@@ -668,46 +776,69 @@ export function TryOnStudio({
     let loadingFace = false;
     let loadingHand = false;
     let loadingPose = false;
+    let failedFace = false;
+    let failedHand = false;
+    let failedPose = false;
 
     let lastInferenceMs = 0;
     let lastValidTimeMs = 0;
     let lastValidPlacements: VtoPlacementTransform[] = [];
-    let activeVideoTimestamp = 0;
+    let lastActiveConfigKey = "";
     let lastProbeMs = 0;
     let liveFrameBuffer: SampledFrameBuffer | null = null;
+    let actualMirrorSelfie = facingMode === "user";
+    let trackCleanup: (() => void) | null = null;
 
     lightingTrackerRef.current.reset();
     const smootherMap = smootherMapRef.current;
     smootherMap.clear();
 
     const ensureDetectorsFor = (cat: VtoCategory) => {
-      if ((cat === "earring" || cat === "necklace") && !faceDet && !loadingFace) {
+      if (
+        (cat === "earring" || cat === "necklace") &&
+        !faceDet &&
+        !loadingFace &&
+        !failedFace
+      ) {
         loadingFace = true;
         void getFaceLandmarker("VIDEO")
           .then((d) => {
             if (!cancelled) faceDet = d;
           })
           .catch(() => {
+            failedFace = true;
             loadingFace = false;
           });
       }
-      if ((cat === "necklace" || cat === "bracelet") && !poseDet && !loadingPose) {
+      if (
+        (cat === "necklace" || cat === "bracelet") &&
+        !poseDet &&
+        !loadingPose &&
+        !failedPose
+      ) {
         loadingPose = true;
         void getPoseLandmarker("VIDEO")
           .then((d) => {
             if (!cancelled) poseDet = d;
           })
           .catch(() => {
+            failedPose = true;
             loadingPose = false;
           });
       }
-      if ((cat === "ring" || cat === "bracelet") && !handDet && !loadingHand) {
+      if (
+        (cat === "ring" || cat === "bracelet") &&
+        !handDet &&
+        !loadingHand &&
+        !failedHand
+      ) {
         loadingHand = true;
         void getHandLandmarker("VIDEO")
           .then((d) => {
             if (!cancelled) handDet = d;
           })
           .catch(() => {
+            failedHand = true;
             loadingHand = false;
           });
       }
@@ -730,7 +861,35 @@ export function TryOnStudio({
         streamRef.current = stream;
 
         const video = videoRef.current;
-        if (!video) return;
+        if (!video) {
+          stopLiveCamera();
+          return;
+        }
+
+        const primaryTrack = stream.getVideoTracks()[0];
+        if (primaryTrack) {
+          const detectedFacing = primaryTrack.getSettings().facingMode;
+          if (detectedFacing === "user" || detectedFacing === "environment") {
+            actualMirrorSelfie = detectedFacing === "user";
+          } else {
+            actualMirrorSelfie = facingMode === "user";
+          }
+          const handleTrackEnded = () => {
+            if (!cancelled) {
+              stopLiveCamera();
+              updateTelemetrySafe({
+                mode: "camera",
+                trackingState: "camera-denied",
+                label: "Camera Stream Disconnected",
+                hint: "Your camera was disconnected or permission was revoked. Restart camera or switch to Studio Model.",
+              });
+            }
+          };
+          primaryTrack.addEventListener("ended", handleTrackEnded);
+          trackCleanup = () =>
+            primaryTrack.removeEventListener("ended", handleTrackEnded);
+        }
+
         video.srcObject = stream;
         await video.play();
 
@@ -746,9 +905,26 @@ export function TryOnStudio({
           const cfg = vtoAssetConfigRef.current;
 
           if (v.readyState >= 2 && v.videoWidth > 0 && v.videoHeight > 0 && cfg) {
+            const configKey = `${cfg.productId}:${cfg.jewelryType}`;
+            if (configKey !== lastActiveConfigKey) {
+              lastActiveConfigKey = configKey;
+              lastValidPlacements = [];
+              lastValidTimeMs = 0;
+              smootherMap.clear();
+            }
+
             ensureDetectorsFor(cfg.jewelryType);
             const frameAspect = v.videoWidth / v.videoHeight;
-            const manual = adjustmentRef.current;
+            const rawManual = adjustmentRef.current;
+            // Invert horizontal offset and rotation in solver space when preview is mirrored
+            // so dragging sliders right/clockwise moves jewelry right/clockwise on screen.
+            const solverManual: VtoManualAdjustment = actualMirrorSelfie
+              ? {
+                  ...rawManual,
+                  offsetX: -rawManual.offsetX,
+                  rotationDeg: -rawManual.rotationDeg,
+                }
+              : rawManual;
 
             const isReady =
               (cfg.jewelryType === "earring" && Boolean(faceDet)) ||
@@ -756,18 +932,33 @@ export function TryOnStudio({
               ((cfg.jewelryType === "ring" || cfg.jewelryType === "bracelet") &&
                 Boolean(handDet));
 
+            const requiredDetectorFailed =
+              (cfg.jewelryType === "earring" && failedFace) ||
+              (cfg.jewelryType === "necklace" && failedFace && failedPose) ||
+              ((cfg.jewelryType === "ring" || cfg.jewelryType === "bracelet") &&
+                failedHand);
+
             if (!isReady) {
-              updateTelemetrySafe({
-                mode: "camera",
-                trackingState: "loading-model",
-                label: "Live Camera Active · Loading Landmark Model...",
-                hint: "First load caches the MediaPipe tracker in browser memory.",
-              });
+              lastValidPlacements = [];
+              lastValidTimeMs = 0;
+              if (requiredDetectorFailed) {
+                updateTelemetrySafe({
+                  mode: "camera",
+                  trackingState: "manual-fallback",
+                  label: "Live Camera Active · Landmark Model Unavailable",
+                  hint: "Could not download the MediaPipe tracker. Check your connection or switch to Studio Model / Upload Photo.",
+                });
+              } else {
+                updateTelemetrySafe({
+                  mode: "camera",
+                  trackingState: "loading-model",
+                  label: "Live Camera Active · Loading Landmark Model...",
+                  hint: "First load caches the MediaPipe tracker in browser memory.",
+                });
+              }
             } else if (nowMs - lastInferenceMs >= 42) {
               lastInferenceMs = nowMs;
-              // MediaPipe VIDEO requires strictly monotonically increasing integer timestamps
-              const ts = Math.max(activeVideoTimestamp + 1, Math.round(nowMs));
-              activeVideoTimestamp = ts;
+              const ts = getNextMonotonicVideoTimestamp(nowMs);
 
               let raw: VtoPlacementTransform[] = [];
               try {
@@ -777,7 +968,7 @@ export function TryOnStudio({
                     raw = solveEarringPlacements(
                       res.faceLandmarks[0],
                       cfg,
-                      manual,
+                      solverManual,
                       frameAspect
                     );
                   }
@@ -790,7 +981,7 @@ export function TryOnStudio({
                       faceLandmarks: faceRes?.faceLandmarks?.[0],
                     },
                     cfg,
-                    manual,
+                    solverManual,
                     frameAspect
                   );
                 } else if (handDet) {
@@ -801,7 +992,7 @@ export function TryOnStudio({
                       raw = solveRingPlacement(
                         primaryHand,
                         cfg,
-                        manual,
+                        solverManual,
                         frameAspect
                       );
                     } else {
@@ -809,7 +1000,7 @@ export function TryOnStudio({
                       raw = solveBraceletPlacement(
                         primaryHand,
                         cfg,
-                        manual,
+                        solverManual,
                         frameAspect,
                         poseRes?.landmarks?.[0]
                       );
@@ -821,7 +1012,6 @@ export function TryOnStudio({
               }
 
               if (raw.length > 0) {
-                // Reset smoother cleanly if resuming after an extended loss so jewelry doesn't snap from old location
                 if (
                   lastValidTimeMs > 0 &&
                   nowMs - lastValidTimeMs > COAST_HOLD_MS + COAST_FADE_MS
@@ -888,20 +1078,19 @@ export function TryOnStudio({
             }
 
             // Sample throttled low-res lighting & skin-boundary probe (~5Hz) for live scene adaptation
-            const mirrorSelfie = facingMode === "user";
             if (!liveFrameBuffer || nowMs - lastProbeMs >= 180) {
               lastProbeMs = nowMs;
               liveFrameBuffer = sampleBackgroundFrameBuffer(
                 v,
                 v.videoWidth,
                 v.videoHeight,
-                mirrorSelfie
+                actualMirrorSelfie
               );
             }
 
             const focusPlacement = renderPlacements[0];
             const focusX = focusPlacement
-              ? mirrorSelfie
+              ? actualMirrorSelfie
                 ? 1 - focusPlacement.x
                 : focusPlacement.x
               : 0.5;
@@ -918,14 +1107,14 @@ export function TryOnStudio({
               backgroundSource: v,
               backgroundWidth: v.videoWidth,
               backgroundHeight: v.videoHeight,
-              mirrorBackground: mirrorSelfie,
+              mirrorBackground: actualMirrorSelfie,
               fitMode: "cover",
               placements: renderPlacements,
               assetImages: assetImagesRef.current,
-              brightness: manual.brightness,
+              brightness: rawManual.brightness,
               frameBuffer: liveFrameBuffer,
               lightingOverride: smoothedLighting,
-              autoLighting: manual.autoLighting ?? true,
+              autoLighting: rawManual.autoLighting ?? true,
             });
           }
 
@@ -954,6 +1143,7 @@ export function TryOnStudio({
     return () => {
       cancelled = true;
       cancelAnimationFrame(rafId);
+      trackCleanup?.();
       stopLiveCamera();
     };
   }, [mode, facingMode, stopLiveCamera, updateTelemetrySafe]);
@@ -972,12 +1162,15 @@ export function TryOnStudio({
     setMode("model");
   }
 
-  function handleDownloadSnapshot() {
+  async function handleDownloadSnapshot() {
     if (!canvasRef.current || !downloadConsent || !selectedProduct) return;
-    exportCanvasSnapshot(
+    const saved = await exportCanvasSnapshot(
       canvasRef.current,
       `kasera-tryon-${selectedProduct.slug}.png`
     );
+    if (!saved) {
+      setPhotoError("Unable to export snapshot image in this browser.");
+    }
   }
 
   const stock = selectedVariant ? getAvailableStock(selectedVariant) : 0;
@@ -992,7 +1185,12 @@ export function TryOnStudio({
         </p>
         <button
           type="button"
-          onClick={() => setAdjustment(DEFAULT_VTO_ADJUSTMENT)}
+          onClick={() =>
+            setAdjustment((prev) => ({
+              ...DEFAULT_VTO_ADJUSTMENT,
+              selectedFinger: prev.selectedFinger,
+            }))
+          }
           className="text-xs font-medium text-taupe underline-offset-4 hover:text-obsidian hover:underline"
         >
           Reset Sliders
@@ -1006,6 +1204,7 @@ export function TryOnStudio({
             <button
               key={f.id}
               type="button"
+              aria-pressed={adjustment.selectedFinger === f.id}
               onClick={() =>
                 setAdjustment((prev) => ({ ...prev, selectedFinger: f.id }))
               }
@@ -1030,6 +1229,7 @@ export function TryOnStudio({
             </span>
           </div>
           <Slider
+            aria-label="Horizontal position"
             value={[adjustment.offsetX]}
             min={-0.2}
             max={0.2}
@@ -1048,6 +1248,7 @@ export function TryOnStudio({
             </span>
           </div>
           <Slider
+            aria-label="Vertical position"
             value={[adjustment.offsetY]}
             min={-0.2}
             max={0.2}
@@ -1066,6 +1267,7 @@ export function TryOnStudio({
             </span>
           </div>
           <Slider
+            aria-label="Jewelry scale"
             value={[adjustment.scaleMultiplier]}
             min={0.6}
             max={1.6}
@@ -1142,7 +1344,12 @@ export function TryOnStudio({
           type="button"
           variant="outline"
           size="sm"
-          disabled={!downloadConsent}
+          disabled={
+            !downloadConsent ||
+            !selectedProduct ||
+            telemetry.trackingState === "camera-denied" ||
+            telemetry.trackingState === "loading-model"
+          }
           onClick={handleDownloadSnapshot}
           className="border-gold/70 bg-ivory text-xs text-obsidian hover:bg-champagne disabled:opacity-45"
         >
@@ -1270,12 +1477,12 @@ export function TryOnStudio({
           </div>
         </div>
 
-        {/* Hidden live video element feeding Canvas */}
+        {/* Visually hidden but layout-active video element so iOS Safari/WebKit decodes live camera frames */}
         <video
           ref={videoRef}
           playsInline
           muted
-          className="hidden"
+          className="pointer-events-none fixed top-0 left-0 h-px w-px opacity-0"
           aria-hidden="true"
         />
 

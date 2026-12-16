@@ -1,14 +1,16 @@
-import { Button } from "@/components/ui/button";
-import { adjustInventoryAction } from "@/features/admin/actions";
+import { InventoryAdjustForm } from "@/components/admin/AdminRowControls";
+import { requireAdmin } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export default async function AdminInventoryPage() {
+  await requireAdmin();
   const supabase = await createServerSupabaseClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("product_variants")
     .select(
       "id, sku, title, stock_quantity, reserved_quantity, low_stock_threshold, products ( name )"
     )
+    .eq("is_active", true)
     .order("stock_quantity", { ascending: true });
 
   const rows = (data as unknown as Array<Record<string, unknown>>) ?? [];
@@ -20,20 +22,29 @@ export default async function AdminInventoryPage() {
           Inventory Ledger &amp; Stock Control
         </h1>
         <p className="mt-1.5 text-sm text-taupe sm:text-base">
-          Adjustments execute atomically via `adjust_variant_inventory` RPC and
-          cannot drop stock below active checkout reservations.
+          Adjustments execute atomically via database RPC and cannot drop stock
+          below active checkout reservations.
         </p>
       </div>
 
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-md border border-burgundy/40 bg-burgundy/5 p-4 text-sm text-burgundy"
+        >
+          Unable to load inventory records right now. Please refresh.
+        </p>
+      ) : null}
+
       <div className="overflow-x-auto rounded-md border border-sand bg-alabaster">
-        <table className="w-full min-w-[600px] text-left text-sm sm:text-base">
+        <table className="w-full min-w-[720px] text-left text-sm sm:text-base">
           <thead className="border-b border-sand bg-champagne/60 text-xs tracking-[0.14em] text-obsidian uppercase">
             <tr>
               <th className="px-4 py-3.5 sm:px-5 sm:py-4">SKU / Piece</th>
               <th className="px-4 py-3.5 sm:px-5 sm:py-4">On Hand</th>
               <th className="px-4 py-3.5 sm:px-5 sm:py-4">Reserved</th>
               <th className="px-4 py-3.5 sm:px-5 sm:py-4">Available</th>
-              <th className="px-4 py-3.5 sm:px-5 sm:py-4">Quick Restock</th>
+              <th className="px-4 py-3.5 sm:px-5 sm:py-4">Stock Adjustment</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-sand/70">
@@ -71,30 +82,7 @@ export default async function AdminInventoryPage() {
                       {stock - reserved}
                     </td>
                     <td className="px-4 py-3.5 sm:px-5 sm:py-4">
-                      <form
-                        action={adjustInventoryAction}
-                        className="flex items-center gap-2"
-                      >
-                        <input
-                          type="hidden"
-                          name="variantId"
-                          value={String(v.id)}
-                        />
-                        <input type="hidden" name="delta" value="1" />
-                        <input
-                          type="hidden"
-                          name="notes"
-                          value="Quick +1 KASÉRA restock"
-                        />
-                        <Button
-                          type="submit"
-                          size="sm"
-                          variant="outline"
-                          className="border-sand"
-                        >
-                          +1 Stock
-                        </Button>
-                      </form>
+                      <InventoryAdjustForm variantId={String(v.id)} />
                     </td>
                   </tr>
                 );

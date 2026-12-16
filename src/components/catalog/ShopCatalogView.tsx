@@ -27,7 +27,6 @@ import {
   extractCatalogFacets,
   filterAndSortCatalogProducts,
 } from "@/features/catalog/filter";
-import { formatPhpFromCentavos } from "@/lib/money";
 import type {
   CatalogCategory,
   CatalogCollection,
@@ -42,17 +41,19 @@ interface ShopCatalogViewProps {
   initialCategory?: string;
   initialCollection?: string;
   initialQuery?: string;
+  initialSort?: CatalogSortOption;
   initialBestsellersOnly?: boolean;
   pageSize?: number;
   lockCategory?: boolean;
   lockCollection?: boolean;
+  syncUrl?: boolean;
 }
 
 const PRICE_RANGES = [
   { id: "all", label: "All Prices (PHP)", min: undefined, max: undefined },
-  { id: "under-30k", label: "Under ₱30,000", min: 0, max: 3_000_000 },
-  { id: "30k-60k", label: "₱30,000 – ₱60,000", min: 3_000_000, max: 6_000_000 },
-  { id: "60k-100k", label: "₱60,000 – ₱100,000", min: 6_000_000, max: 10_000_000 },
+  { id: "under-30k", label: "Under ₱30,000", min: 0, max: 2_999_999 },
+  { id: "30k-60k", label: "₱30,000 – ₱60,000", min: 3_000_000, max: 5_999_999 },
+  { id: "60k-100k", label: "₱60,000 – ₱100,000", min: 6_000_000, max: 9_999_999 },
   { id: "over-100k", label: "₱100,000+", min: 10_000_000, max: undefined },
 ] as const;
 
@@ -63,10 +64,12 @@ export function ShopCatalogView({
   initialCategory = "all",
   initialCollection = "all",
   initialQuery = "",
+  initialSort = "best-selling",
   initialBestsellersOnly = false,
   pageSize = 12,
   lockCategory = false,
   lockCollection = false,
+  syncUrl = true,
 }: ShopCatalogViewProps) {
   const facets = useMemo(() => extractCatalogFacets(products), [products]);
 
@@ -80,7 +83,7 @@ export function ShopCatalogView({
   const [inStockOnly, setInStockOnly] = useState(false);
   const [vtoOnly, setVtoOnly] = useState(false);
   const [bestsellersOnly, setBestsellersOnly] = useState(initialBestsellersOnly);
-  const [sort, setSort] = useState<CatalogSortOption>("best-selling");
+  const [sort, setSort] = useState<CatalogSortOption>(initialSort);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
 
@@ -148,7 +151,7 @@ export function ShopCatalogView({
 
   // Sync non-reloading query URL on /shop
   useEffect(() => {
-    if (lockCategory || lockCollection) return;
+    if (!syncUrl || lockCategory || lockCollection) return;
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
     if (category !== "all") params.set("category", category);
@@ -159,7 +162,7 @@ export function ShopCatalogView({
       ? `${window.location.pathname}?${qs}`
       : window.location.pathname;
     window.history.replaceState(null, "", nextUrl);
-  }, [query, category, collection, sort, lockCategory, lockCollection]);
+  }, [query, category, collection, sort, lockCategory, lockCollection, syncUrl]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -371,6 +374,7 @@ export function ShopCatalogView({
           />
           <Input
             type="search"
+            aria-label="Search jewelry catalog"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -477,7 +481,7 @@ export function ShopCatalogView({
       <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)] xl:gap-8">
         <aside
           aria-label="Product filters"
-          className="hidden space-y-5 rounded-md border border-sand bg-alabaster p-5 lg:sticky lg:top-28 lg:block lg:self-start xl:p-6"
+          className="hidden space-y-5 rounded-md border border-sand bg-alabaster p-5 lg:sticky lg:top-28 lg:block lg:max-h-[calc(100vh-8rem)] lg:self-start lg:overflow-y-auto xl:p-6"
         >
           <div className="flex items-center justify-between border-b border-sand pb-3">
             <p className="text-xs font-semibold tracking-[0.16em] text-obsidian uppercase">
@@ -505,12 +509,9 @@ export function ShopCatalogView({
               <span className="font-medium text-obsidian">{filtered.length}</span>{" "}
               fine pieces
             </p>
-            {selectedPriceRange.max ? (
-              <p className="price-php">
-                Up to{" "}
-                {formatPhpFromCentavos(selectedPriceRange.max, {
-                  trimZeroCentavos: true,
-                })}
+            {selectedPriceRange.id !== "all" ? (
+              <p className="price-php font-medium text-obsidian">
+                {selectedPriceRange.label}
               </p>
             ) : null}
           </div>

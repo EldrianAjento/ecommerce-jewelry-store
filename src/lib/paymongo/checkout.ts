@@ -25,6 +25,7 @@ export interface CreatePayMongoCheckoutSessionParams {
   totalCentavos: number;
   guestLookupToken?: string;
   preferredMethod?: PayMongoChannel;
+  idempotencyKey?: string;
 }
 
 export interface PayMongoCheckoutSessionResult {
@@ -34,6 +35,7 @@ export interface PayMongoCheckoutSessionResult {
 }
 
 const PAYMONGO_API_BASE = "https://api.paymongo.com/v1";
+const PAYMONGO_FETCH_TIMEOUT_MS = 15_000;
 
 export async function createPayMongoCheckoutSession(
   params: CreatePayMongoCheckoutSessionParams
@@ -42,14 +44,18 @@ export async function createPayMongoCheckoutSession(
   const { NEXT_PUBLIC_APP_URL } = getClientEnv();
 
   if (!PAYMONGO_SECRET_KEY) {
-    throw new Error(
-      "PAYMONGO_SECRET_KEY is not configured. Add your PayMongo Test or Live secret key to `.env.local`."
-    );
+    throw new Error("Payment gateway credentials are not configured.");
   }
 
   const eligibleMethods = getEligiblePayMongoChannels(params.totalCentavos)
     .filter((c) => c.eligible)
     .map((c) => c.id);
+
+  if (eligibleMethods.length === 0) {
+    throw new Error(
+      "Order total is outside the supported PayMongo settlement range. Please contact KASÉRA concierge."
+    );
+  }
 
   const paymentMethodTypes =
     params.preferredMethod && eligibleMethods.includes(params.preferredMethod)
@@ -57,9 +63,7 @@ export async function createPayMongoCheckoutSession(
           params.preferredMethod,
           ...eligibleMethods.filter((m) => m !== params.preferredMethod),
         ]
-      : eligibleMethods.length > 0
-        ? eligibleMethods
-        : (["card"] as PayMongoChannel[]);
+      : eligibleMethods;
 
   const tokenQuery = params.guestLookupToken
     ? `&token=${encodeURIComponent(params.guestLookupToken)}`
@@ -91,22 +95,32 @@ export async function createPayMongoCheckoutSession(
   };
 
   const authHeader = Buffer.from(`${PAYMONGO_SECRET_KEY}:`).toString("base64");
+  const requestHeaders: Record<string, string> = {
+    Authorization: `Basic ${authHeader}`,
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  };
+  if (params.idempotencyKey) {
+    requestHeaders["Idempotency-Key"] = params.idempotencyKey;
+  }
 
   const response = await fetch(`${PAYMONGO_API_BASE}/checkout_sessions`, {
     method: "POST",
-    headers: {
-      Authorization: `Basic ${authHeader}`,
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
+    headers: requestHeaders,
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(PAYMONGO_FETCH_TIMEOUT_MS),
     cache: "no-store",
   });
 
   if (!response.ok) {
     const errText = await response.text().catch(() => "Unknown PayMongo error");
+    console.error("[PayMongo Checkout] Upstream error:", {
+      status: response.status,
+      orderNumber: params.orderNumber,
+      body: errText.slice(0, 300),
+    });
     throw new Error(
-      `PayMongo Checkout Session failed (${response.status}): ${errText.slice(0, 300)}`
+      "Unable to initialize PayMongo checkout session. Please try again shortly."
     );
   }
 
@@ -124,7 +138,7 @@ export async function createPayMongoCheckoutSession(
   const checkoutUrl = json.data?.attributes?.checkout_url;
 
   if (!checkoutSessionId || !checkoutUrl) {
-    throw new Error("PayMongo response missing checkout_session id or checkout_url");
+    throw new Error("Payment gateway returned an incomplete checkout session.");
   }
 
   return {

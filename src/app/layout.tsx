@@ -60,7 +60,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
         </a>
 
         <MotionProvider>
-          <StoreProvider>
+          <StoreProvider catalogProducts={products}>
             <SiteHeader />
             <main id="main-content" className="flex-1">
               {children}

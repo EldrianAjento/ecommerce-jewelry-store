@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { AlertCircle, RotateCcw } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, Home, RotateCcw } from "lucide-react";
 import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/button";
 
@@ -24,16 +25,29 @@ export default function RootError({ error, reset }: RootErrorProps) {
         Something went unexpectedly quiet
       </h1>
       <p className="mt-3 max-w-md text-sm leading-relaxed text-taupe">
-        We encountered an error while rendering this view. Please try again.
+        We encountered an error while rendering this view. Please try again or
+        return to the KASÉRA storefront.
       </p>
-      <Button
-        type="button"
-        onClick={reset}
-        className="mt-6 bg-obsidian text-ivory hover:bg-obsidian/90"
-      >
-        <RotateCcw className="mr-2 size-4" aria-hidden="true" />
-        Try Again
-      </Button>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <Button
+          type="button"
+          onClick={reset}
+          className="bg-obsidian text-ivory hover:bg-obsidian/90"
+        >
+          <RotateCcw className="mr-2 size-4" aria-hidden="true" />
+          Try Again
+        </Button>
+        <Button
+          asChild
+          variant="outline"
+          className="border-sand bg-alabaster text-obsidian hover:bg-champagne"
+        >
+          <Link href="/">
+            <Home className="mr-2 size-4" aria-hidden="true" />
+            Return to Home
+          </Link>
+        </Button>
+      </div>
     </Container>
   );
 }

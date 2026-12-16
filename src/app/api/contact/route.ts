@@ -64,9 +64,32 @@ export async function POST(request: Request) {
       );
     }
 
+    let rawText: string;
+    try {
+      rawText = await request.text();
+    } catch {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Invalid inquiry data received. Please review the form and try again.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (Buffer.byteLength(rawText, "utf8") > MAX_REQUEST_BYTES) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Your inquiry message exceeds the maximum allowed size.",
+        },
+        { status: 413 }
+      );
+    }
+
     let rawBody: unknown;
     try {
-      rawBody = await request.json();
+      rawBody = JSON.parse(rawText);
     } catch {
       return NextResponse.json(
         {
@@ -105,17 +128,18 @@ export async function POST(request: Request) {
     }
 
     // Basic dwell-time spam check when the client sends form mount time.
-    if (
-      typeof data.formLoadedAt === "number" &&
-      Date.now() - data.formLoadedAt < MIN_FORM_DWELL_MS
-    ) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: "Please take a moment to review your inquiry before sending.",
-        },
-        { status: 429 }
-      );
+    // Ignore negative deltas so users whose device clock runs ahead of server time are never falsely blocked.
+    if (typeof data.formLoadedAt === "number") {
+      const elapsedMs = Date.now() - data.formLoadedAt;
+      if (elapsedMs >= 0 && elapsedMs < MIN_FORM_DWELL_MS) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Please take a moment to review your inquiry before sending.",
+          },
+          { status: 429 }
+        );
+      }
     }
 
     const submittedAt = new Date();

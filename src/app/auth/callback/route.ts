@@ -1,18 +1,26 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isSupabaseClientEnvConfigured } from "@/lib/env";
+import { sanitizeRedirectPath } from "@/lib/security/redirect";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const rawNext = searchParams.get("next") ?? "/account";
-  // Prevent open redirects: strictly allow relative same-origin paths only
-  const safeNext = /^\/(?!\/)/.test(rawNext) ? rawNext : "/account";
+  const safeNext = sanitizeRedirectPath(searchParams.get("next"), "/account");
+
+  if (!isSupabaseClientEnvConfigured()) {
+    return NextResponse.redirect(`${origin}/login?error=auth_unavailable`);
+  }
 
   if (code) {
-    const supabase = await createServerSupabaseClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      return NextResponse.redirect(`${origin}${safeNext}`);
+    try {
+      const supabase = await createServerSupabaseClient();
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      if (!error) {
+        return NextResponse.redirect(`${origin}${safeNext}`);
+      }
+    } catch {
+      // Fall through to generic login error redirect
     }
   }
 

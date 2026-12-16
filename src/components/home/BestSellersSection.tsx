@@ -18,11 +18,23 @@ const CATEGORY_TABS = [
   { slug: "necklaces", label: "Necklaces" },
   { slug: "earrings", label: "Earrings" },
   { slug: "bracelets", label: "Bracelets" },
+  { slug: "pendants", label: "Pendants" },
+  { slug: "watches", label: "Watches" },
 ] as const;
 
 export function BestSellersSection({ products }: BestSellersSectionProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [sort, setSort] = useState<CatalogSortOption>("best-selling");
+
+  const visibleTabs = useMemo(
+    () =>
+      CATEGORY_TABS.filter(
+        (tab) =>
+          tab.slug === "all" ||
+          products.some((p) => p.categorySlug === tab.slug)
+      ),
+    [products]
+  );
 
   const displayed = useMemo(() => {
     const filtered = filterAndSortCatalogProducts(products, {
@@ -36,18 +48,17 @@ export function BestSellersSection({ products }: BestSellersSectionProps) {
     <div className="space-y-6 sm:space-y-8">
       <div className="flex flex-col justify-between gap-3.5 border-b border-sand pb-4 sm:gap-4 sm:pb-5 lg:flex-row lg:items-center">
         <div
-          role="tablist"
+          role="group"
           aria-label="Filter bestsellers by category"
           className="no-scrollbar flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:pb-0"
         >
-          {CATEGORY_TABS.map((tab) => {
+          {visibleTabs.map((tab) => {
             const active = selectedCategory === tab.slug;
             return (
               <button
                 key={tab.slug}
-                role="tab"
                 type="button"
-                aria-selected={active}
+                aria-pressed={active}
                 onClick={() => setSelectedCategory(tab.slug)}
                 className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium tracking-[0.12em] uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:px-4 sm:text-sm ${
                   active

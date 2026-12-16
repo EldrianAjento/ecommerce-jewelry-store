@@ -5,8 +5,8 @@ import { formatPhpFromCentavos } from "@/lib/money";
 export default async function AdminAnalyticsPage() {
   const metrics = await getAdminOverviewMetrics();
   const aovCentavos =
-    metrics.totalOrders > 0
-      ? Math.round(metrics.totalSalesCentavos / metrics.totalOrders)
+    metrics.paidOrdersCount > 0
+      ? Math.round(metrics.totalSalesCentavos / metrics.paidOrdersCount)
       : 0;
 
   return (
@@ -20,6 +20,15 @@ export default async function AdminAnalyticsPage() {
         </p>
       </div>
 
+      {metrics.queryError ? (
+        <p
+          role="alert"
+          className="rounded-md border border-burgundy/40 bg-burgundy/5 p-4 text-sm text-burgundy"
+        >
+          {metrics.queryError}
+        </p>
+      ) : null}
+
       <div className="grid gap-4 sm:grid-cols-3 sm:gap-5 lg:gap-6">
         <div className="rounded-md border border-sand bg-alabaster p-5 sm:p-6">
           <p className="text-xs font-medium tracking-[0.14em] text-taupe uppercase">
@@ -31,7 +40,7 @@ export default async function AdminAnalyticsPage() {
         </div>
         <div className="rounded-md border border-sand bg-alabaster p-5 sm:p-6">
           <p className="text-xs font-medium tracking-[0.14em] text-taupe uppercase">
-            Average Order Value
+            Average Paid Order Value
           </p>
           <p className="price-php mt-1.5 font-serif text-2xl font-medium text-obsidian sm:text-3xl">
             {formatPhpFromCentavos(aovCentavos)}
@@ -49,7 +58,7 @@ export default async function AdminAnalyticsPage() {
 
       <section className="space-y-4 rounded-md border border-sand bg-alabaster p-4 sm:p-6 lg:p-7">
         <h2 className="font-serif text-fluid-h3 font-medium text-obsidian">
-          Monthly Revenue Trend (PHP)
+          Monthly Revenue Trend (Philippine Time · PHP)
         </h2>
         <RevenueChart data={metrics.monthlyRevenue} />
       </section>

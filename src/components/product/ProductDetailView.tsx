@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useState, type PointerEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
@@ -51,7 +52,10 @@ export function ProductDetailView({
   const wishlisted = isWishlisted(product.id);
 
   const defaultVariant =
-    product.variants.find((v) => v.isDefault) ?? product.variants[0];
+    product.variants.find((v) => v.isDefault && getAvailableStock(v) > 0) ??
+    product.variants.find((v) => getAvailableStock(v) > 0) ??
+    product.variants.find((v) => v.isDefault) ??
+    product.variants[0];
 
   const [selectedVariantId, setSelectedVariantId] = useState(
     defaultVariant?.id ?? ""
@@ -66,6 +70,8 @@ export function ProductDetailView({
   const selectedVariant =
     product.variants.find((v) => v.id === selectedVariantId) ?? defaultVariant;
   const availableStock = selectedVariant ? getAvailableStock(selectedVariant) : 0;
+  const maxSelectableQty = Math.min(20, availableStock);
+  const lowStockThreshold = selectedVariant?.lowStockThreshold ?? 3;
 
   const images = product.images;
   const activeImage = images[activeImageIndex] ?? images[0];
@@ -78,11 +84,17 @@ export function ProductDetailView({
     setActiveImageIndex((idx) => (idx + 1) % images.length);
   }
 
-  function handleImageMouseMove(event: MouseEvent<HTMLDivElement>) {
+  function handleImagePointerMove(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== "mouse") return;
     const rect = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * 100;
     const y = ((event.clientY - rect.top) / rect.height) * 100;
     setZoomOrigin({ x, y });
+  }
+
+  function openLightbox() {
+    setZoomOrigin(null);
+    setLightboxOpen(true);
   }
 
   function handleBuyNow() {
@@ -98,9 +110,9 @@ export function ProductDetailView({
         <div className="min-w-0 space-y-3.5 sm:space-y-4">
           <div
             className="group relative aspect-square overflow-hidden rounded-md border border-sand bg-champagne/45 cursor-zoom-in"
-            onMouseMove={handleImageMouseMove}
-            onMouseLeave={() => setZoomOrigin(null)}
-            onClick={() => setLightboxOpen(true)}
+            onPointerMove={handleImagePointerMove}
+            onPointerLeave={() => setZoomOrigin(null)}
+            onClick={openLightbox}
           >
             {activeImage ? (
               <Image
@@ -125,7 +137,7 @@ export function ProductDetailView({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                setLightboxOpen(true);
+                openLightbox();
               }}
               aria-label="Open full-screen zoom view"
               className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full border border-sand bg-ivory/90 px-3 py-1.5 text-xs font-medium text-obsidian backdrop-blur-sm hover:border-gold sm:right-4 sm:bottom-4"
@@ -170,6 +182,7 @@ export function ProductDetailView({
                   type="button"
                   onClick={() => setActiveImageIndex(idx)}
                   aria-label={`View image ${idx + 1} of ${product.name}`}
+                  aria-pressed={idx === activeImageIndex}
                   className={`relative size-16 shrink-0 overflow-hidden rounded-sm border transition-all sm:size-22 ${
                     idx === activeImageIndex
                       ? "border-gold ring-2 ring-gold/40"
@@ -219,12 +232,19 @@ export function ProductDetailView({
             </h1>
 
             <div className="flex flex-wrap items-center gap-2.5 text-xs text-taupe sm:gap-3 sm:text-sm">
-              <span className="inline-flex items-center gap-1 font-medium text-obsidian">
-                <Star className="size-4 fill-gold text-gold" aria-hidden="true" />
-                {product.ratingAvg.toFixed(2)}
-              </span>
-              <span>({product.reviewCount} verified reviews)</span>
-              <span>·</span>
+              {product.reviewCount > 0 ? (
+                <>
+                  <span
+                    className="inline-flex items-center gap-1 font-medium text-obsidian"
+                    aria-label={`Rated ${product.ratingAvg.toFixed(2)} out of 5 based on ${product.reviewCount} verified reviews`}
+                  >
+                    <Star className="size-4 fill-gold text-gold" aria-hidden="true" />
+                    {product.ratingAvg.toFixed(2)}
+                  </span>
+                  <span>({product.reviewCount} verified reviews)</span>
+                  <span aria-hidden="true">·</span>
+                </>
+              ) : null}
               <span className="font-mono text-xs sm:text-sm">
                 {selectedVariant?.sku ?? product.skuPrefix}
               </span>
@@ -269,6 +289,7 @@ export function ProductDetailView({
                     key={variant.id}
                     type="button"
                     disabled={stock <= 0}
+                    aria-pressed={selected}
                     onClick={() => {
                       setSelectedVariantId(variant.id);
                       setQuantity(1);
@@ -281,6 +302,7 @@ export function ProductDetailView({
                   >
                     <span className="text-sm font-medium text-obsidian sm:text-base">
                       {variant.color} · {variant.sizeLabel}
+                      {stock <= 0 ? " (Sold Out)" : ""}
                     </span>
                     <span className="mt-1 flex w-full items-center justify-between gap-2 text-xs text-taupe sm:text-sm">
                       <span className="truncate">
@@ -299,7 +321,7 @@ export function ProductDetailView({
 
             {/* Live stock state */}
             <p className="text-xs font-medium sm:text-sm">
-              {availableStock > 3 ? (
+              {availableStock > lowStockThreshold ? (
                 <span className="inline-flex items-center gap-1.5 text-emerald">
                   <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
                   In Stock ({availableStock} ready for insured dispatch)
@@ -321,8 +343,9 @@ export function ProductDetailView({
                 <button
                   type="button"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  disabled={quantity <= 1 || availableStock <= 0}
                   aria-label="Decrease quantity"
-                  className="flex h-full w-10 items-center justify-center text-obsidian hover:bg-champagne sm:w-11"
+                  className="flex h-full w-10 items-center justify-center text-obsidian hover:bg-champagne disabled:opacity-40 sm:w-11"
                 >
                   <Minus className="size-4" aria-hidden="true" />
                 </button>
@@ -332,9 +355,9 @@ export function ProductDetailView({
                 <button
                   type="button"
                   onClick={() =>
-                    setQuantity((q) => Math.min(availableStock || 1, q + 1))
+                    setQuantity((q) => Math.min(maxSelectableQty || 1, q + 1))
                   }
-                  disabled={quantity >= availableStock}
+                  disabled={quantity >= maxSelectableQty}
                   aria-label="Increase quantity"
                   className="flex h-full w-10 items-center justify-center text-obsidian hover:bg-champagne disabled:opacity-40 sm:w-11"
                 >
@@ -363,6 +386,7 @@ export function ProductDetailView({
                 size="icon"
                 onClick={() => toggleWishlist(product.id)}
                 aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+                aria-pressed={wishlisted}
                 className="size-11 border-sand bg-alabaster hover:border-gold hover:bg-champagne sm:size-12"
               >
                 <Heart
@@ -489,7 +513,10 @@ export function ProductDetailView({
                 className="rounded-md border border-sand bg-alabaster p-5 sm:p-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-0.5 text-gold">
+                  <div
+                    className="flex items-center gap-0.5 text-gold"
+                    aria-label={`Rated ${review.rating} out of 5 stars`}
+                  >
                     {Array.from({ length: 5 }).map((_, i) => (
                       <Star
                         key={i}
@@ -548,12 +575,15 @@ export function ProductDetailView({
 
       {/* High-Resolution Lightbox Modal */}
       <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
-        <DialogContent className="w-[calc(100vw-1.5rem)] border-sand bg-ivory p-4 sm:max-w-3xl">
+        <DialogContent className="flex max-h-[90vh] w-[calc(100vw-1.5rem)] flex-col border-sand bg-ivory p-4 sm:max-w-3xl">
           <DialogTitle className="font-serif text-lg font-medium text-obsidian sm:text-xl">
             {product.name} — High-Resolution View
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            Enlarged gallery preview for {product.name}.
+          </DialogDescription>
           {activeImage ? (
-            <div className="relative aspect-square w-full overflow-hidden rounded-md border border-sand bg-champagne/40">
+            <div className="relative mx-auto aspect-square max-h-[70vh] w-full overflow-hidden rounded-md border border-sand bg-champagne/40">
               <Image
                 src={activeImage.url}
                 alt={activeImage.alt || product.name}
@@ -561,6 +591,26 @@ export function ProductDetailView({
                 sizes="(max-width: 768px) 100vw, 768px"
                 className="object-contain"
               />
+              {images.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handlePrevImage}
+                    aria-label="Previous gallery image"
+                    className="absolute top-1/2 left-3 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-sand bg-ivory/90 text-obsidian hover:border-gold"
+                  >
+                    <ChevronLeft className="size-5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNextImage}
+                    aria-label="Next gallery image"
+                    className="absolute top-1/2 right-3 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-sand bg-ivory/90 text-obsidian hover:border-gold"
+                  >
+                    <ChevronRight className="size-5" aria-hidden="true" />
+                  </button>
+                </>
+              ) : null}
             </div>
           ) : null}
         </DialogContent>

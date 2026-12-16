@@ -1,8 +1,10 @@
 "use server";
 
+import { headers } from "next/headers";
 import { newsletterSchema } from "@/features/catalog/schemas";
 import { isSupabaseClientEnvConfigured } from "@/lib/env";
 import { getServerEnv } from "@/lib/env.server";
+import { checkRateLimit, extractClientIp } from "@/lib/security/rate-limit";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export interface NewsletterActionState {
@@ -14,6 +16,25 @@ export async function subscribeNewsletterAction(
   _prevState: NewsletterActionState,
   formData: FormData
 ): Promise<NewsletterActionState> {
+  const reqHeaders = await headers();
+  const clientIp = extractClientIp(reqHeaders);
+  const env = getServerEnv();
+  const rate = await checkRateLimit({
+    namespace: "newsletter",
+    key: clientIp,
+    limit: 6,
+    windowMs: 15 * 60 * 1000,
+    upstashUrl: env.UPSTASH_REDIS_REST_URL,
+    upstashToken: env.UPSTASH_REDIS_REST_TOKEN,
+  });
+
+  if (!rate.allowed) {
+    return {
+      status: "error",
+      message: "Too many subscription attempts. Please try again in a few minutes.",
+    };
+  }
+
   const parsed = newsletterSchema.safeParse({
     email: formData.get("email"),
   });
@@ -27,7 +48,7 @@ export async function subscribeNewsletterAction(
 
   const email = parsed.data.email.toLowerCase();
 
-  if (isSupabaseClientEnvConfigured() && getServerEnv().SUPABASE_SERVICE_ROLE_KEY) {
+  if (isSupabaseClientEnvConfigured() && env.SUPABASE_SERVICE_ROLE_KEY) {
     try {
       const admin = createAdminSupabaseClient();
       const { error } = await admin
@@ -57,7 +78,7 @@ export async function subscribeNewsletterAction(
     return {
       status: "success",
       message:
-        "Email validated. Connect Supabase in `.env.local` to persist subscriptions to `newsletter_subscribers`.",
+        "Email validated. Connect Supabase in local environment settings to persist subscriptions.",
     };
   }
 

@@ -40,6 +40,7 @@ export default async function BestSellersPage() {
           categories={categories}
           collections={collections}
           initialBestsellersOnly
+          syncUrl={false}
         />
       </Container>
     </div>

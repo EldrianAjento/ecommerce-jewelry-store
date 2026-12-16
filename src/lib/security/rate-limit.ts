@@ -14,21 +14,32 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
-const memoryBuckets = new Map<string, number[]>();
+interface MemoryBucket {
+  timestamps: number[];
+  windowMs: number;
+  expiresAt: number;
+}
+
+const memoryBuckets = new Map<string, MemoryBucket>();
 const MAX_MEMORY_KEYS = 2000;
 
-function pruneMemoryBuckets(nowMs: number, maxWindowMs: number): void {
+function pruneMemoryBuckets(nowMs: number): void {
   if (memoryBuckets.size < MAX_MEMORY_KEYS) {
     return;
   }
-  const cutoff = nowMs - maxWindowMs;
-  for (const [bucketKey, timestamps] of memoryBuckets.entries()) {
-    const active = timestamps.filter((ts) => ts > cutoff);
-    if (active.length === 0) {
+
+  // First evict buckets whose own window has expired (preserves longer-window namespaces)
+  for (const [bucketKey, bucket] of memoryBuckets.entries()) {
+    if (bucket.expiresAt <= nowMs) {
       memoryBuckets.delete(bucketKey);
-    } else {
-      memoryBuckets.set(bucketKey, active);
     }
+  }
+
+  // Hard LRU cap: if still over capacity under a distributed flood, evict oldest entries
+  while (memoryBuckets.size >= MAX_MEMORY_KEYS) {
+    const oldestKey = memoryBuckets.keys().next().value;
+    if (!oldestKey) break;
+    memoryBuckets.delete(oldestKey);
   }
 }
 
@@ -38,11 +49,10 @@ function checkInMemoryRateLimit(
   windowMs: number,
   nowMs: number
 ): RateLimitResult {
-  pruneMemoryBuckets(nowMs, windowMs);
+  pruneMemoryBuckets(nowMs);
   const cutoff = nowMs - windowMs;
-  const existing = (memoryBuckets.get(bucketKey) ?? []).filter(
-    (ts) => ts > cutoff
-  );
+  const previous = memoryBuckets.get(bucketKey);
+  const existing = (previous?.timestamps ?? []).filter((ts) => ts > cutoff);
 
   if (existing.length >= limit) {
     const oldest = existing[0] ?? nowMs;
@@ -50,7 +60,12 @@ function checkInMemoryRateLimit(
       1,
       Math.ceil((oldest + windowMs - nowMs) / 1000)
     );
-    memoryBuckets.set(bucketKey, existing);
+    memoryBuckets.delete(bucketKey);
+    memoryBuckets.set(bucketKey, {
+      timestamps: existing,
+      windowMs,
+      expiresAt: (existing[existing.length - 1] ?? nowMs) + windowMs,
+    });
     return {
       allowed: false,
       remaining: 0,
@@ -59,7 +74,13 @@ function checkInMemoryRateLimit(
   }
 
   existing.push(nowMs);
-  memoryBuckets.set(bucketKey, existing);
+  // Refresh insertion order for LRU eviction
+  memoryBuckets.delete(bucketKey);
+  memoryBuckets.set(bucketKey, {
+    timestamps: existing,
+    windowMs,
+    expiresAt: nowMs + windowMs,
+  });
 
   return {
     allowed: true,
@@ -69,15 +90,14 @@ function checkInMemoryRateLimit(
 }
 
 /**
- * Extracts a normalized client identifier from standard reverse-proxy headers.
+ * Extracts a normalized client identifier, preferring edge-injected headers
+ * (`x-vercel-forwarded-for`, `cf-connecting-ip`, `x-real-ip`) over client-supplied
+ * `x-forwarded-for`.
  */
 export function extractClientIp(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first && first.length <= 64) {
-      return first;
-    }
+  const vercelIp = headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (vercelIp && vercelIp.length <= 64) {
+    return vercelIp;
   }
 
   const cfIp = headers.get("cf-connecting-ip")?.trim();
@@ -90,12 +110,20 @@ export function extractClientIp(headers: Headers): string {
     return realIp;
   }
 
+  const forwarded = headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first && first.length <= 64) {
+      return first;
+    }
+  }
+
   return "unknown";
 }
 
 /**
- * Enforces a fixed/sliding window rate limit using Upstash Redis REST when
- * configured, falling back to an in-memory sliding window per instance.
+ * Enforces a sliding/fixed window rate limit using Upstash Redis REST when
+ * configured, falling back to a bounded in-memory sliding window per instance.
  */
 export async function checkRateLimit(
   options: RateLimitOptions

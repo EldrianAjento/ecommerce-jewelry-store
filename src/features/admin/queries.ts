@@ -1,12 +1,15 @@
 import "server-only";
+import { requireAdmin } from "@/features/auth/guards";
 import { PHILIPPINE_TIMEZONE } from "@/lib/datetime";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export interface AdminOverviewMetrics {
   totalSalesCentavos: number;
   totalOrders: number;
+  paidOrdersCount: number;
   totalCustomers: number;
   lowStockCount: number;
+  queryError: string | null;
   recentOrders: Array<{
     id: string;
     orderNumber: string;
@@ -27,15 +30,46 @@ export interface AdminOverviewMetrics {
   monthlyRevenue: Array<{ month: string; revenuePhp: number; orders: number }>;
 }
 
+function getPhilippineMonthKey(date: Date): { key: string; label: string } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: PHILIPPINE_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(date);
+
+  const year = parts.find((p) => p.type === "year")?.value ?? "0000";
+  const month = parts.find((p) => p.type === "month")?.value ?? "01";
+  const label = date.toLocaleDateString("en-PH", {
+    month: "short",
+    year: "2-digit",
+    timeZone: PHILIPPINE_TIMEZONE,
+  });
+
+  return { key: `${year}-${month}`, label };
+}
+
 export async function getAdminOverviewMetrics(): Promise<AdminOverviewMetrics> {
+  await requireAdmin();
   const supabase = await createServerSupabaseClient();
 
-  const [ordersRes, customersRes, variantsRes] = await Promise.all([
+  const [
+    totalOrdersRes,
+    recentOrdersRes,
+    paidOrdersRes,
+    customersRes,
+    variantsRes,
+  ] = await Promise.all([
+    supabase.from("orders").select("id", { count: "exact", head: true }),
     supabase
       .from("orders")
       .select("id, order_number, status, payment_status, total_centavos, created_at")
       .order("created_at", { ascending: false })
-      .limit(100),
+      .limit(10),
+    supabase
+      .from("orders")
+      .select("total_centavos, created_at")
+      .eq("payment_status", "paid")
+      .order("created_at", { ascending: true }),
     supabase
       .from("profiles")
       .select("id", { count: "exact", head: true })
@@ -45,17 +79,25 @@ export async function getAdminOverviewMetrics(): Promise<AdminOverviewMetrics> {
       .select(
         "id, sku, title, stock_quantity, reserved_quantity, low_stock_threshold, products ( name )"
       )
-      .order("stock_quantity", { ascending: true })
-      .limit(50),
+      .eq("is_active", true)
+      .order("stock_quantity", { ascending: true }),
   ]);
 
-  const orderRows =
-    (ordersRes.data as unknown as Array<Record<string, unknown>>) ?? [];
+  const firstError =
+    totalOrdersRes.error ??
+    recentOrdersRes.error ??
+    paidOrdersRes.error ??
+    customersRes.error ??
+    variantsRes.error;
+
+  const recentRows =
+    (recentOrdersRes.data as unknown as Array<Record<string, unknown>>) ?? [];
+  const paidRows =
+    (paidOrdersRes.data as unknown as Array<Record<string, unknown>>) ?? [];
   const variantRows =
     (variantsRes.data as unknown as Array<Record<string, unknown>>) ?? [];
 
-  const paidOrders = orderRows.filter((o) => o.payment_status === "paid");
-  const totalSalesCentavos = paidOrders.reduce(
+  const totalSalesCentavos = paidRows.reduce(
     (sum, o) => sum + Number(o.total_centavos ?? 0),
     0
   );
@@ -73,29 +115,47 @@ export async function getAdminOverviewMetrics(): Promise<AdminOverviewMetrics> {
         lowStockThreshold: Number(v.low_stock_threshold ?? 3),
       };
     })
-    .filter((v) => v.stockQuantity - v.reservedQuantity <= v.lowStockThreshold);
+    .filter((v) => v.stockQuantity - v.reservedQuantity <= v.lowStockThreshold)
+    .sort(
+      (a, b) =>
+        a.stockQuantity - a.reservedQuantity - (b.stockQuantity - b.reservedQuantity)
+    );
 
-  const monthBuckets = new Map<string, { revenuePhp: number; orders: number }>();
-  for (const row of paidOrders) {
+  const monthBuckets = new Map<
+    string,
+    { label: string; revenuePhp: number; orders: number }
+  >();
+  for (const row of paidRows) {
     const d = new Date(String(row.created_at ?? new Date().toISOString()));
-    const label = d.toLocaleDateString("en-PH", {
-      month: "short",
-      year: "2-digit",
-      timeZone: PHILIPPINE_TIMEZONE,
-    });
-    const prev = monthBuckets.get(label) ?? { revenuePhp: 0, orders: 0 };
-    monthBuckets.set(label, {
-      revenuePhp: prev.revenuePhp + Math.round(Number(row.total_centavos ?? 0) / 100),
+    if (Number.isNaN(d.getTime())) continue;
+    const { key, label } = getPhilippineMonthKey(d);
+    const prev = monthBuckets.get(key) ?? { label, revenuePhp: 0, orders: 0 };
+    monthBuckets.set(key, {
+      label: prev.label,
+      revenuePhp:
+        prev.revenuePhp + Math.round(Number(row.total_centavos ?? 0) / 100),
       orders: prev.orders + 1,
     });
   }
 
+  const monthlyRevenue = Array.from(monthBuckets.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, v]) => ({
+      month: v.label,
+      revenuePhp: v.revenuePhp,
+      orders: v.orders,
+    }));
+
   return {
     totalSalesCentavos,
-    totalOrders: orderRows.length,
+    totalOrders: totalOrdersRes.count ?? recentRows.length,
+    paidOrdersCount: paidRows.length,
     totalCustomers: customersRes.count ?? 0,
     lowStockCount: lowStockVariants.length,
-    recentOrders: orderRows.slice(0, 10).map((o) => ({
+    queryError: firstError
+      ? "Some dashboard metrics could not be loaded from Supabase. Please refresh."
+      : null,
+    recentOrders: recentRows.map((o) => ({
       id: String(o.id),
       orderNumber: String(o.order_number),
       status: String(o.status),
@@ -104,9 +164,6 @@ export async function getAdminOverviewMetrics(): Promise<AdminOverviewMetrics> {
       createdAt: String(o.created_at ?? ""),
     })),
     lowStockVariants,
-    monthlyRevenue: Array.from(monthBuckets.entries()).map(([month, v]) => ({
-      month,
-      ...v,
-    })),
+    monthlyRevenue,
   };
 }

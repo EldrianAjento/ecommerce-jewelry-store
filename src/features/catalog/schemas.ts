@@ -78,9 +78,10 @@ export const phAddressSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(
-      /^(\+63|0)9\d{9}$/,
-      "Enter a valid Philippine mobile number (e.g., +639171234567 or 09171234567)."
+    .transform((v) => v.replace(/[\s()-]+/g, ""))
+    .refine(
+      (v) => /^(\+63|0)9\d{9}$/.test(v),
+      "Enter a valid Philippine mobile number (e.g., +63 917 123 4567 or 09171234567)."
     ),
   streetLine1: z.string().trim().min(4, "Street address is required.").max(180),
   streetLine2: z.string().trim().max(180).optional().default(""),
@@ -103,7 +104,11 @@ export const checkoutRequestSchema = z.object({
         quantity: z.number().int().min(1).max(20),
       })
     )
-    .min(1, "Your shopping bag is empty."),
+    .min(1, "Your shopping bag is empty.")
+    .refine(
+      (items) => new Set(items.map((i) => i.variantId)).size === items.length,
+      "Duplicate variants in shopping bag must be combined before checkout."
+    ),
   shippingZoneCode: z.enum(["METRO_MANILA", "LUZON", "VISAYAS", "MINDANAO"]),
   shippingMethod: z.string().trim().min(2).max(100),
   address: phAddressSchema,
@@ -118,6 +123,11 @@ export const reviewSubmissionSchema = z.object({
   body: z.string().trim().min(15, "Share at least 15 characters.").max(1500),
 });
 
+export const loginCredentialsSchema = z.object({
+  email: z.string().trim().email("Please enter a valid email address."),
+  password: z.string().min(1, "Please enter your password.").max(128),
+});
+
 export const authCredentialsSchema = z.object({
   email: z.string().trim().email("Please enter a valid email address."),
   password: z
@@ -130,6 +140,37 @@ export const registerSchema = authCredentialsSchema.extend({
   fullName: z.string().trim().min(2, "Please enter your full name.").max(120),
 });
 
+export const passwordResetRequestSchema = z.object({
+  email: z.string().trim().email("Please enter a valid email address."),
+});
+
+export const passwordUpdateSchema = z
+  .object({
+    password: z
+      .string()
+      .min(10, "New password must be at least 10 characters.")
+      .max(128),
+    confirmPassword: z.string().min(1, "Please confirm your new password.").max(128),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
+export const profileUpdateSchema = z.object({
+  fullName: z.string().trim().min(2, "Please enter your full name.").max(120),
+  phone: z
+    .string()
+    .trim()
+    .transform((v) => (v === "" ? "" : v.replace(/[\s()-]+/g, "")))
+    .refine(
+      (v) => v === "" || /^(\+63|0)9\d{9}$/.test(v),
+      "Enter a valid Philippine mobile number (e.g., +63 917 123 4567 or 09171234567)."
+    )
+    .optional()
+    .default(""),
+});
+
 export const adminProductSchema = z.object({
   name: z.string().trim().min(3).max(160),
   slug: z
@@ -138,7 +179,12 @@ export const adminProductSchema = z.object({
     .min(3)
     .max(160)
     .regex(/^[a-z0-9-]+$/, "Slug must contain lowercase letters, numbers, and hyphens only."),
-  skuPrefix: z.string().trim().min(3).max(40),
+  skuPrefix: z
+    .string()
+    .trim()
+    .min(3)
+    .max(40)
+    .regex(/^[A-Z0-9-]+$/, "SKU prefix must contain uppercase letters, numbers, and hyphens only."),
   categoryId: z.string().uuid(),
   jewelryType: z.enum(["earring", "necklace", "ring", "bracelet", "pendant", "watch", "other"]),
   shortDescription: z.string().trim().min(10).max(400),

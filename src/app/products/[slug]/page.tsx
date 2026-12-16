@@ -51,19 +51,21 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
           <Link href="/" className="hover:text-obsidian">
             Home
           </Link>
-          <span>/</span>
+          <span aria-hidden="true">/</span>
           <Link href="/shop" className="hover:text-obsidian">
             Shop
           </Link>
-          <span>/</span>
+          <span aria-hidden="true">/</span>
           <Link
             href={`/categories/${product.categorySlug}`}
             className="hover:text-obsidian"
           >
             {product.categoryName}
           </Link>
-          <span>/</span>
-          <span className="font-medium text-obsidian">{product.name}</span>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="font-medium text-obsidian">
+            {product.name}
+          </span>
         </nav>
 
         <ProductDetailView

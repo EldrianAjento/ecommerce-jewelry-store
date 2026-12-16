@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Container } from "@/components/layout/Container";
 import { SplitProductViewer } from "@/components/viewer/SplitProductViewer";
 import { getCatalogProducts, getCategories } from "@/features/catalog/queries";
@@ -8,19 +9,37 @@ export const metadata = {
     "Inspect fine jewelry up close on the left while browsing, filtering, and comparing pieces instantaneously on the right.",
 };
 
+const firstString = z
+  .union([z.string(), z.array(z.string())])
+  .optional()
+  .transform((v) => (Array.isArray(v) ? v[0] : v)?.trim() ?? "");
+
+const viewerSearchParamsSchema = z.object({
+  product: firstString,
+  category: firstString,
+});
+
 interface ViewerPageProps {
-  searchParams: Promise<{
-    product?: string;
-    category?: string;
-  }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export default async function ViewerPage({ searchParams }: ViewerPageProps) {
-  const params = await searchParams;
+  const rawParams = await searchParams;
+  const parsed = viewerSearchParamsSchema.safeParse(rawParams);
   const [{ products }, categories] = await Promise.all([
     getCatalogProducts(),
     getCategories(),
   ]);
+
+  const rawProduct = parsed.success ? parsed.data.product : "";
+  const rawCategory = parsed.success ? parsed.data.category : "";
+
+  const safeProduct = products.some((p) => p.slug === rawProduct)
+    ? rawProduct
+    : undefined;
+  const safeCategory = categories.some((c) => c.slug === rawCategory)
+    ? rawCategory
+    : "all";
 
   return (
     <div className="bg-ivory py-8 sm:py-12">
@@ -41,10 +60,11 @@ export default async function ViewerPage({ searchParams }: ViewerPageProps) {
         </div>
 
         <SplitProductViewer
+          key={`${safeProduct ?? ""}|${safeCategory}`}
           products={products}
           categories={categories}
-          initialProductSlug={params.product}
-          initialCategory={params.category ?? "all"}
+          initialProductSlug={safeProduct}
+          initialCategory={safeCategory}
         />
       </Container>
     </div>

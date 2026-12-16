@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -18,7 +18,12 @@ import {
 import { useStore } from "@/components/providers/StoreProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { filterAndSortCatalogProducts } from "@/features/catalog/filter";
 import { formatPhpFromCentavos } from "@/lib/money";
@@ -64,13 +69,21 @@ export function SplitProductViewer({
     filteredProducts[0] ??
     products[0];
 
+  function pickPreferredVariant(product: CatalogProduct | undefined) {
+    if (!product) return undefined;
+    return (
+      product.variants.find((v) => v.isDefault && getAvailableStock(v) > 0) ??
+      product.variants.find((v) => getAvailableStock(v) > 0) ??
+      product.variants.find((v) => v.isDefault) ??
+      product.variants[0]
+    );
+  }
+
   const [selectedProductId, setSelectedProductId] = useState<string>(
     initialProduct?.id ?? ""
   );
   const [selectedVariantId, setSelectedVariantId] = useState<string>(
-    initialProduct?.variants.find((v) => v.isDefault)?.id ??
-      initialProduct?.variants[0]?.id ??
-      ""
+    pickPreferredVariant(initialProduct)?.id ?? ""
   );
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [zoomOrigin, setZoomOrigin] = useState<{ x: number; y: number } | null>(
@@ -85,8 +98,7 @@ export function SplitProductViewer({
 
   const selectedVariant =
     selectedProduct?.variants.find((v) => v.id === selectedVariantId) ??
-    selectedProduct?.variants.find((v) => v.isDefault) ??
-    selectedProduct?.variants[0];
+    pickPreferredVariant(selectedProduct);
 
   useEffect(() => {
     if (!selectedProduct) return;
@@ -103,25 +115,33 @@ export function SplitProductViewer({
 
   function selectProduct(product: CatalogProduct) {
     setSelectedProductId(product.id);
-    const defaultVar =
-      product.variants.find((v) => v.isDefault) ?? product.variants[0];
-    setSelectedVariantId(defaultVar?.id ?? "");
+    const preferredVar = pickPreferredVariant(product);
+    setSelectedVariantId(preferredVar?.id ?? "");
     setActiveImageIdx(0);
     setZoomOrigin(null);
 
     if (window.innerWidth < 1024 && leftStageRef.current) {
+      const prefersReducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
       leftStageRef.current.scrollIntoView({
-        behavior: "smooth",
+        behavior: prefersReducedMotion ? "auto" : "smooth",
         block: "start",
       });
     }
   }
 
-  function handleMouseMove(event: MouseEvent<HTMLDivElement>) {
+  function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== "mouse") return;
     const rect = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * 100;
     const y = ((event.clientY - rect.top) / rect.height) * 100;
     setZoomOrigin({ x, y });
+  }
+
+  function openLightbox() {
+    setZoomOrigin(null);
+    setLightboxOpen(true);
   }
 
   if (!selectedProduct) {
@@ -144,14 +164,14 @@ export function SplitProductViewer({
       {/* LEFT PANEL (55% tablet-landscape / 60% desktop; stacked first on mobile) */}
       <div
         ref={leftStageRef}
-        className="min-w-0 space-y-5 rounded-md border border-sand bg-alabaster p-4 sm:p-6 lg:sticky lg:top-24 lg:p-7"
+        className="min-w-0 scroll-mt-20 space-y-5 rounded-md border border-sand bg-alabaster p-4 sm:scroll-mt-24 sm:p-6 lg:sticky lg:top-24 lg:p-7"
       >
         {/* High-res interactive zoom stage */}
         <div
           className="relative aspect-[4/3] w-full overflow-hidden rounded-md border border-sand/80 bg-champagne/45 cursor-zoom-in sm:aspect-square lg:aspect-[5/4]"
-          onMouseMove={handleMouseMove}
-          onMouseLeave={() => setZoomOrigin(null)}
-          onClick={() => setLightboxOpen(true)}
+          onPointerMove={handlePointerMove}
+          onPointerLeave={() => setZoomOrigin(null)}
+          onClick={openLightbox}
         >
           <AnimatePresence mode="wait">
             <motion.div
@@ -202,7 +222,7 @@ export function SplitProductViewer({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              setLightboxOpen(true);
+              openLightbox();
             }}
             aria-label="Zoom selected jewelry image"
             className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full border border-sand bg-ivory/92 px-3 py-1.5 text-xs font-medium text-obsidian backdrop-blur-sm hover:border-gold"
@@ -251,6 +271,7 @@ export function SplitProductViewer({
                 type="button"
                 onClick={() => setActiveImageIdx(idx)}
                 aria-label={`Select preview image ${idx + 1}`}
+                aria-pressed={idx === activeImageIdx}
                 className={`relative size-16 shrink-0 overflow-hidden rounded-sm border transition-all sm:size-20 ${
                   idx === activeImageIdx
                     ? "border-gold ring-2 ring-gold/40"
@@ -275,11 +296,18 @@ export function SplitProductViewer({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-xs tracking-[0.15em] text-gold-deep uppercase">
                 <span>{selectedProduct.categoryName}</span>
-                <span>·</span>
-                <span className="inline-flex items-center gap-1 tracking-normal text-obsidian">
-                  <Star className="size-3.5 fill-gold text-gold" aria-hidden="true" />
-                  {selectedProduct.ratingAvg.toFixed(1)} ({selectedProduct.reviewCount})
-                </span>
+                {selectedProduct.reviewCount > 0 ? (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span
+                      className="inline-flex items-center gap-1 tracking-normal text-obsidian"
+                      aria-label={`Rated ${selectedProduct.ratingAvg.toFixed(1)} out of 5 from ${selectedProduct.reviewCount} reviews`}
+                    >
+                      <Star className="size-3.5 fill-gold text-gold" aria-hidden="true" />
+                      {selectedProduct.ratingAvg.toFixed(1)} ({selectedProduct.reviewCount})
+                    </span>
+                  </>
+                ) : null}
               </div>
               <h2 className="mt-1 font-display text-fluid-h2 font-medium text-obsidian">
                 {selectedProduct.name}
@@ -293,6 +321,11 @@ export function SplitProductViewer({
                     selectedProduct.basePriceCentavos
                 )}
               </p>
+              {selectedVariant?.compareAtPriceCentavos ? (
+                <p className="price-php text-sm text-taupe line-through">
+                  {formatPhpFromCentavos(selectedVariant.compareAtPriceCentavos)}
+                </p>
+              ) : null}
               <p className="mt-0.5 text-xs text-taupe sm:text-sm">
                 {stock > 0 ? `${stock} in stock` : "Sold Out"}
               </p>
@@ -317,6 +350,7 @@ export function SplitProductViewer({
                     key={variant.id}
                     type="button"
                     disabled={varStock <= 0}
+                    aria-pressed={isSelected}
                     onClick={() => setSelectedVariantId(variant.id)}
                     className={`rounded-md border px-3 py-2 text-xs transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold disabled:opacity-45 sm:px-3.5 sm:text-sm ${
                       isSelected
@@ -325,6 +359,7 @@ export function SplitProductViewer({
                     }`}
                   >
                     {variant.title}
+                    {varStock <= 0 ? " (Sold Out)" : ""}
                   </button>
                 );
               })}
@@ -371,6 +406,7 @@ export function SplitProductViewer({
               size="icon"
               onClick={() => toggleWishlist(selectedProduct.id)}
               aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+              aria-pressed={wishlisted}
               className="size-11 border-sand bg-ivory hover:border-gold sm:size-12"
             >
               <Heart
@@ -397,7 +433,7 @@ export function SplitProductViewer({
       </div>
 
       {/* RIGHT PANEL: Independently Scrollable Jewelry Catalog */}
-      <div className="flex min-w-0 flex-col rounded-md border border-sand bg-alabaster lg:max-h-[calc(100vh-8rem)]">
+      <div className="flex min-w-0 flex-col rounded-md border border-sand bg-alabaster lg:sticky lg:top-24 lg:max-h-[calc(100vh-8rem)]">
         {/* Sticky Right Catalog Filters */}
         <div className="space-y-3 border-b border-sand bg-ivory/95 p-3.5 sm:p-5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -408,6 +444,7 @@ export function SplitProductViewer({
               />
               <Input
                 type="search"
+                aria-label="Filter viewer catalog"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Filter catalog..."
@@ -419,7 +456,7 @@ export function SplitProductViewer({
               aria-label="Sort right catalog"
               value={sort}
               onChange={(e) => setSort(e.target.value as CatalogSortOption)}
-              className="h-10 rounded-md border border-sand bg-alabaster px-3 text-sm text-obsidian sm:h-11"
+              className="h-10 rounded-md border border-sand bg-alabaster px-3 text-sm text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:h-11"
             >
               <option value="best-selling">Best Selling</option>
               <option value="newest">Newest</option>
@@ -430,16 +467,15 @@ export function SplitProductViewer({
           </div>
 
           <div
-            role="tablist"
+            role="group"
             aria-label="Filter viewer catalog by category"
             className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5"
           >
             <button
               type="button"
-              role="tab"
-              aria-selected={category === "all"}
+              aria-pressed={category === "all"}
               onClick={() => setCategory("all")}
-              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium tracking-wider uppercase transition-colors ${
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium tracking-wider uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
                 category === "all"
                   ? "border-obsidian bg-obsidian text-ivory"
                   : "border-sand bg-alabaster text-taupe hover:border-gold hover:text-obsidian"
@@ -451,10 +487,9 @@ export function SplitProductViewer({
               <button
                 key={cat.slug}
                 type="button"
-                role="tab"
-                aria-selected={category === cat.slug}
+                aria-pressed={category === cat.slug}
                 onClick={() => setCategory(cat.slug)}
-                className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium tracking-wider uppercase transition-colors ${
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium tracking-wider uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
                   category === cat.slug
                     ? "border-obsidian bg-obsidian text-ivory"
                     : "border-sand bg-alabaster text-taupe hover:border-gold hover:text-obsidian"
@@ -494,9 +529,7 @@ export function SplitProductViewer({
                   product.images.find((i) => i.isPrimary)?.url ??
                   product.images[0]?.url ??
                   "/images/prod-ring-solitaire.jpg";
-                const defaultVar =
-                  product.variants.find((v) => v.isDefault) ??
-                  product.variants[0];
+                const defaultVar = pickPreferredVariant(product);
                 const defaultStock = defaultVar
                   ? getAvailableStock(defaultVar)
                   : 0;
@@ -512,6 +545,7 @@ export function SplitProductViewer({
                   >
                     <button
                       type="button"
+                      aria-pressed={isActive}
                       onClick={() => selectProduct(product)}
                       className="flex flex-1 flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                     >
@@ -556,15 +590,20 @@ export function SplitProductViewer({
                         type="button"
                         size="sm"
                         disabled={!defaultVar || defaultStock <= 0}
+                        aria-label={
+                          defaultStock > 0
+                            ? `Add ${product.name} to bag`
+                            : `${product.name} is sold out`
+                        }
                         onClick={() => {
                           if (defaultVar) {
                             addToCart(product, defaultVar, 1);
                           }
                         }}
-                        className="h-8 flex-1 bg-obsidian px-2 text-xs text-ivory hover:bg-obsidian/90 sm:h-9"
+                        className="h-8 flex-1 bg-obsidian px-2 text-xs text-ivory hover:bg-obsidian/90 disabled:opacity-50 sm:h-9"
                       >
                         <ShoppingBag className="mr-1 size-3.5" aria-hidden="true" />
-                        Add
+                        {defaultStock > 0 ? "Add" : "Sold Out"}
                       </Button>
 
                       {product.isVtoEnabled ? (
@@ -598,12 +637,15 @@ export function SplitProductViewer({
 
       {/* High-Res Lightbox */}
       <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
-        <DialogContent className="w-[calc(100vw-1.5rem)] border-sand bg-ivory p-4 sm:max-w-3xl">
+        <DialogContent className="flex max-h-[90vh] w-[calc(100vw-1.5rem)] flex-col border-sand bg-ivory p-4 sm:max-w-3xl">
           <DialogTitle className="font-serif text-lg font-medium text-obsidian sm:text-xl">
             {selectedProduct.name}
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            Enlarged preview for {selectedProduct.name}.
+          </DialogDescription>
           {activeImage ? (
-            <div className="relative aspect-square w-full overflow-hidden rounded-md border border-sand bg-champagne/40">
+            <div className="relative mx-auto aspect-square max-h-[70vh] w-full overflow-hidden rounded-md border border-sand bg-champagne/40">
               <Image
                 src={activeImage.url}
                 alt={activeImage.alt || selectedProduct.name}
@@ -611,6 +653,32 @@ export function SplitProductViewer({
                 sizes="(max-width: 768px) 100vw, 768px"
                 className="object-contain"
               />
+              {images.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveImageIdx(
+                        (idx) => (idx - 1 + images.length) % images.length
+                      )
+                    }
+                    aria-label="Previous image"
+                    className="absolute top-1/2 left-3 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-sand bg-ivory/90 text-obsidian hover:border-gold"
+                  >
+                    <ChevronLeft className="size-5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveImageIdx((idx) => (idx + 1) % images.length)
+                    }
+                    aria-label="Next image"
+                    className="absolute top-1/2 right-3 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-sand bg-ivory/90 text-obsidian hover:border-gold"
+                  >
+                    <ChevronRight className="size-5" aria-hidden="true" />
+                  </button>
+                </>
+              ) : null}
             </div>
           ) : null}
         </DialogContent>

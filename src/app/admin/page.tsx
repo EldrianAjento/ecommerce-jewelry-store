@@ -18,6 +18,15 @@ export default async function AdminDashboardPage() {
         </h1>
       </div>
 
+      {metrics.queryError ? (
+        <p
+          role="alert"
+          className="rounded-md border border-burgundy/40 bg-burgundy/5 p-4 text-sm text-burgundy"
+        >
+          {metrics.queryError}
+        </p>
+      ) : null}
+
       {/* KPI Row */}
       <div className="grid grid-cols-2 gap-3.5 sm:gap-5 xl:grid-cols-4">
         <div className="rounded-md border border-sand bg-alabaster p-4 sm:p-6">
@@ -120,7 +129,8 @@ export default async function AdminDashboardPage() {
                       {o.orderNumber}
                     </p>
                     <p className="text-xs text-taupe uppercase">
-                      {o.status.replace("_", " ")} · {o.paymentStatus}
+                      {o.status.replaceAll("_", " ")} ·{" "}
+                      {o.paymentStatus.replaceAll("_", " ")}
                     </p>
                     {o.createdAt ? (
                       <p className="mt-0.5 text-xs text-taupe">

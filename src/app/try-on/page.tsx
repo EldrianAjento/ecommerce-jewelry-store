@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Container } from "@/components/layout/Container";
 import { TryOnStudioClientShell } from "@/components/tryon/TryOnStudioClientShell";
 import {
@@ -11,16 +12,31 @@ export const metadata = {
     "Preview earrings, necklaces, rings, and bracelets on studio models, your uploaded photograph, or live browser camera using MediaPipe landmark detection.",
 };
 
+const tryOnSearchParamsSchema = z.object({
+  product: z
+    .union([z.string(), z.array(z.string())])
+    .optional()
+    .transform((v) => (Array.isArray(v) ? v[0] : v)?.trim() ?? ""),
+});
+
 interface TryOnPageProps {
-  searchParams: Promise<{ product?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export default async function TryOnPage({ searchParams }: TryOnPageProps) {
-  const params = await searchParams;
+  const rawParams = await searchParams;
+  const parsed = tryOnSearchParamsSchema.safeParse(rawParams);
   const [{ products }, presetModels] = await Promise.all([
     getCatalogProducts(),
     getVtoPresetModels(),
   ]);
+
+  const rawSlug = parsed.success ? parsed.data.product : "";
+  const safeProductSlug = products.some(
+    (p) => p.slug === rawSlug && p.isVtoEnabled
+  )
+    ? rawSlug
+    : undefined;
 
   return (
     <div className="bg-ivory py-6 sm:py-10 lg:py-12">
@@ -42,7 +58,7 @@ export default async function TryOnPage({ searchParams }: TryOnPageProps) {
         <TryOnStudioClientShell
           products={products}
           presetModels={presetModels}
-          initialProductSlug={params.product}
+          initialProductSlug={safeProductSlug}
         />
       </Container>
     </div>

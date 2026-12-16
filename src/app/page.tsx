@@ -13,7 +13,6 @@ import {
 import { BestSellersSection } from "@/components/home/BestSellersSection";
 import { NewsletterForm } from "@/components/home/NewsletterForm";
 import { Container } from "@/components/layout/Container";
-import { FadeInSection } from "@/components/layout/FadeInSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,7 +51,7 @@ export default async function HomePage() {
           />
 
           <Container className="relative z-10 flex min-h-[520px] items-center py-12 sm:min-h-[640px] sm:py-16 lg:min-h-[760px] lg:py-20 xl:min-h-[820px]">
-            <FadeInSection className="max-w-3xl xl:max-w-4xl">
+            <div className="max-w-3xl xl:max-w-4xl">
               <p className="text-xs font-medium tracking-[0.22em] text-gold-deep uppercase sm:text-sm">
                 KASÉRA · Fine Jewelry
               </p>
@@ -103,7 +102,7 @@ export default async function HomePage() {
                   Virtual Try-On Studio
                 </Link>
               </div>
-            </FadeInSection>
+            </div>
           </Container>
         </div>
       </section>
@@ -416,47 +415,62 @@ export default async function HomePage() {
             </h2>
           </div>
 
-          <div className="grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-            {reviews.slice(0, 4).map((review) => (
-              <article
-                key={review.id}
-                className="flex flex-col justify-between rounded-md border border-sand bg-alabaster p-5 sm:p-6"
-              >
-                <div>
-                  <div className="flex items-center gap-1 text-gold">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Star
-                        key={i}
-                        className={`size-4 ${
-                          i < review.rating
-                            ? "fill-gold text-gold"
-                            : "text-sand"
-                        }`}
-                        aria-hidden="true"
-                      />
-                    ))}
+          {reviews.length === 0 ? (
+            <p className="rounded-md border border-sand bg-alabaster p-8 text-center text-sm text-taupe">
+              Verified client reflections will appear here soon.
+            </p>
+          ) : (
+            <div className="grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+              {reviews.slice(0, 4).map((review) => (
+                <article
+                  key={review.id}
+                  className="flex flex-col justify-between rounded-md border border-sand bg-alabaster p-5 sm:p-6"
+                >
+                  <div>
+                    <div
+                      className="flex items-center gap-1 text-gold"
+                      aria-label={`Rated ${review.rating} out of 5 stars`}
+                    >
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`size-4 ${
+                            i < review.rating
+                              ? "fill-gold text-gold"
+                              : "text-sand"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      ))}
+                    </div>
+                    <h3 className="mt-3.5 font-serif text-xl leading-snug font-medium text-obsidian sm:text-2xl">
+                      “{review.title}”
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-taupe">
+                      {review.body}
+                    </p>
                   </div>
-                  <h3 className="mt-3.5 font-serif text-xl leading-snug font-medium text-obsidian sm:text-2xl">
-                    “{review.title}”
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-taupe">
-                    {review.body}
-                  </p>
-                </div>
 
-                <div className="mt-5 border-t border-sand/70 pt-3.5 text-xs sm:text-sm">
-                  <p className="font-medium text-obsidian">{review.authorName}</p>
-                  <p className="text-taupe">{review.location}</p>
-                  <Link
-                    href={`/products/${review.productSlug}`}
-                    className="mt-1.5 inline-block font-medium text-gold-deep hover:underline"
-                  >
-                    {review.productName}
-                  </Link>
-                </div>
-              </article>
-            ))}
-          </div>
+                  <div className="mt-5 border-t border-sand/70 pt-3.5 text-xs sm:text-sm">
+                    <p className="font-medium text-obsidian">{review.authorName}</p>
+                    <p className="text-taupe">{review.location}</p>
+                    {review.productSlug ? (
+                      <Link
+                        href={`/products/${review.productSlug}`}
+                        className="mt-1.5 inline-block font-medium text-gold-deep hover:underline"
+                      >
+                        {review.productName}
+                      </Link>
+                    ) : (
+                      <p className="mt-1.5 font-medium text-gold-deep">
+                        {review.productName}
+                      </p>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </Container>
       </section>
 

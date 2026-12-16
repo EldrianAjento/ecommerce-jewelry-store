@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { isSupabaseClientEnvConfigured } from "@/lib/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
@@ -20,24 +21,21 @@ import type {
 } from "@/types/catalog";
 import { filterAndSortCatalogProducts } from "@/features/catalog/filter";
 
-/**
- * Queries live Supabase PostgreSQL when configured and populated; falls back to
- * the development sample jewelry catalog in local dev until database migrations
- * and seed data are applied.
- */
-export async function getCatalogProducts(
-  filters?: CatalogFilterParams
-): Promise<{ products: CatalogProduct[]; dataSource: "supabase" | "dev-sample" }> {
-  let products: CatalogProduct[] = [];
-  let dataSource: "supabase" | "dev-sample" = "dev-sample";
+const loadAllCatalogProducts = cache(
+  async (): Promise<{
+    products: CatalogProduct[];
+    dataSource: "supabase" | "dev-sample";
+  }> => {
+    let products: CatalogProduct[] = [];
+    let dataSource: "supabase" | "dev-sample" = "dev-sample";
 
-  if (isSupabaseClientEnvConfigured()) {
-    try {
-      const supabase = await createServerSupabaseClient();
-      const { data, error } = await supabase
-        .from("products")
-        .select(
-          `
+    if (isSupabaseClientEnvConfigured()) {
+      try {
+        const supabase = await createServerSupabaseClient();
+        const { data, error } = await supabase
+          .from("products")
+          .select(
+            `
           id, name, slug, sku_prefix, short_description, description, jewelry_type,
           base_price_centavos, compare_at_price_centavos, material_summary, gemstone_summary,
           weight_grams, care_instructions, is_bestseller, is_new_arrival, is_featured,
@@ -54,30 +52,43 @@ export async function getCatalogProducts(
             id, jewelry_type, asset_storage_path, secondary_asset_storage_path,
             anchor_x, anchor_y, default_scale, physical_width_mm, rotation_offset_deg,
             offset_x_norm, offset_y_norm, bilateral_mode, necklace_drop_ratio,
-            default_finger, is_verified
+            default_finger, is_verified, render_metadata_json
           )
         `
-        )
-        .eq("status", "active");
+          )
+          .eq("status", "active");
 
-      if (!error && Array.isArray(data) && data.length > 0) {
-        // Map live Supabase rows cleanly to CatalogProduct domain model
-        const mapped = mapSupabaseProductRows(data as unknown as Record<string, unknown>[]);
-        if (mapped.length > 0) {
-          products = mapped;
-          dataSource = "supabase";
+        if (!error && Array.isArray(data) && data.length > 0) {
+          const mapped = mapSupabaseProductRows(
+            data as unknown as Record<string, unknown>[]
+          );
+          if (mapped.length > 0) {
+            products = mapped;
+            dataSource = "supabase";
+          }
         }
+      } catch {
+        // Fallback to dev sample catalog only outside production when DB isn't migrated yet
       }
-    } catch {
-      // Fallback to dev sample catalog only outside production when DB isn't migrated yet
     }
-  }
 
-  if (products.length === 0 && process.env.NODE_ENV !== "production") {
-    products = SAMPLE_PRODUCTS;
-    dataSource = "dev-sample";
-  }
+    if (products.length === 0 && process.env.NODE_ENV !== "production") {
+      products = SAMPLE_PRODUCTS;
+      dataSource = "dev-sample";
+    }
 
+    return { products, dataSource };
+  }
+);
+
+/**
+ * Queries live Supabase PostgreSQL when configured and populated; memoized per
+ * request via `React.cache()` to eliminate duplicate catalog fetches.
+ */
+export async function getCatalogProducts(
+  filters?: CatalogFilterParams
+): Promise<{ products: CatalogProduct[]; dataSource: "supabase" | "dev-sample" }> {
+  const { products, dataSource } = await loadAllCatalogProducts();
   return {
     products: filters ? filterAndSortCatalogProducts(products, filters) : products,
     dataSource,
@@ -278,12 +289,16 @@ function mapSupabaseProductRows(
       (c) => Boolean(c.is_verified)
     );
 
-    const images = rawImages
-      .sort((a, b) => Number(a.display_order ?? 0) - Number(b.display_order ?? 0))
+    const images = [...rawImages]
+      .sort(
+        (a, b) =>
+          Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary)) ||
+          Number(a.display_order ?? 0) - Number(b.display_order ?? 0)
+      )
       .map((img) => ({
         id: String(img.id),
         url: String(img.storage_path),
-        alt: String(img.alt_text ?? row.name),
+        alt: String(img.alt_text || row.name),
         variantId: img.variant_id ? String(img.variant_id) : null,
         isPrimary: Boolean(img.is_primary),
       }));
@@ -339,6 +354,11 @@ function mapSupabaseProductRows(
             ],
       variants: rawVariants
         .filter((v) => Boolean(v.is_active))
+        .sort(
+          (a, b) =>
+            Number(Boolean(b.is_default)) - Number(Boolean(a.is_default)) ||
+            Number(a.price_centavos ?? 0) - Number(b.price_centavos ?? 0)
+        )
         .map((v) => ({
           id: String(v.id),
           productId: String(v.product_id),
@@ -361,31 +381,93 @@ function mapSupabaseProductRows(
           isDefault: Boolean(v.is_default),
         })),
       vtoConfig: rawVto
-        ? {
-            id: String(rawVto.id),
-            jewelryType: String(rawVto.jewelry_type) as "earring" | "necklace" | "ring" | "bracelet",
-            assetUrl: String(rawVto.asset_storage_path),
-            secondaryAssetUrl: rawVto.secondary_asset_storage_path
-              ? String(rawVto.secondary_asset_storage_path)
-              : null,
-            anchorX: Number(rawVto.anchor_x ?? 0.5),
-            anchorY: Number(rawVto.anchor_y ?? 0.5),
-            defaultScale: Number(rawVto.default_scale ?? 1),
-            physicalWidthMm: Number(rawVto.physical_width_mm ?? 20),
-            rotationOffsetDeg: Number(rawVto.rotation_offset_deg ?? 0),
-            offsetXNorm: Number(rawVto.offset_x_norm ?? 0),
-            offsetYNorm: Number(rawVto.offset_y_norm ?? 0),
-            bilateralMode:
-              (rawVto.bilateral_mode as "pair_mirrored" | "pair_distinct" | "single") ??
-              "pair_mirrored",
-            necklaceDropRatio:
-              rawVto.necklace_drop_ratio !== null
-                ? Number(rawVto.necklace_drop_ratio)
-                : undefined,
-            defaultFinger:
-              (rawVto.default_finger as "ring" | "index" | "middle" | "pinky") ??
-              "ring",
-          }
+        ? (() => {
+            const meta =
+              rawVto.render_metadata_json &&
+              typeof rawVto.render_metadata_json === "object"
+                ? (rawVto.render_metadata_json as Record<string, unknown>)
+                : {};
+            return {
+              id: String(rawVto.id),
+              jewelryType: String(rawVto.jewelry_type) as
+                | "earring"
+                | "necklace"
+                | "ring"
+                | "bracelet",
+              assetUrl: String(rawVto.asset_storage_path),
+              secondaryAssetUrl: rawVto.secondary_asset_storage_path
+                ? String(rawVto.secondary_asset_storage_path)
+                : null,
+              anchorX: Number(rawVto.anchor_x ?? 0.5),
+              anchorY: Number(rawVto.anchor_y ?? 0.5),
+              defaultScale: Number(rawVto.default_scale ?? 1),
+              physicalWidthMm: Number(rawVto.physical_width_mm ?? 20),
+              physicalHeightMm:
+                typeof meta.physicalHeightMm === "number"
+                  ? meta.physicalHeightMm
+                  : undefined,
+              referenceWidthPx:
+                typeof meta.referenceWidthPx === "number"
+                  ? meta.referenceWidthPx
+                  : undefined,
+              referenceHeightPx:
+                typeof meta.referenceHeightPx === "number"
+                  ? meta.referenceHeightPx
+                  : undefined,
+              rotationOffsetDeg: Number(rawVto.rotation_offset_deg ?? 0),
+              offsetXNorm: Number(rawVto.offset_x_norm ?? 0),
+              offsetYNorm: Number(rawVto.offset_y_norm ?? 0),
+              bilateralMode:
+                (rawVto.bilateral_mode as
+                  | "pair_mirrored"
+                  | "pair_distinct"
+                  | "single") ?? "pair_mirrored",
+              earringStyle:
+                meta.earringStyle === "stud" ||
+                meta.earringStyle === "hoop" ||
+                meta.earringStyle === "drop"
+                  ? meta.earringStyle
+                  : undefined,
+              necklaceDropRatio:
+                rawVto.necklace_drop_ratio !== null
+                  ? Number(rawVto.necklace_drop_ratio)
+                  : undefined,
+              defaultFinger:
+                (rawVto.default_finger as
+                  | "ring"
+                  | "index"
+                  | "middle"
+                  | "pinky") ?? "ring",
+              materialType:
+                meta.materialType === "gold" ||
+                meta.materialType === "rose_gold" ||
+                meta.materialType === "silver_platinum" ||
+                meta.materialType === "pearl" ||
+                meta.materialType === "diamond_gold"
+                  ? meta.materialType
+                  : undefined,
+              wrapShading:
+                typeof meta.wrapShading === "boolean"
+                  ? meta.wrapShading
+                  : undefined,
+              archFactor:
+                typeof meta.archFactor === "number"
+                  ? meta.archFactor
+                  : undefined,
+              wrapStrength:
+                typeof meta.wrapStrength === "number"
+                  ? meta.wrapStrength
+                  : undefined,
+              centerRigidSpan:
+                typeof meta.centerRigidSpan === "number"
+                  ? meta.centerRigidSpan
+                  : undefined,
+              raisedSetting:
+                typeof meta.raisedSetting === "boolean"
+                  ? meta.raisedSetting
+                  : undefined,
+            };
+          })()
         : null,
       createdAt: String(row.created_at ?? new Date().toISOString()),
     };

@@ -90,6 +90,9 @@ export function computeOrderTotalsCentavos(params: {
 export function getEligiblePayMongoChannels(
   totalCentavos: number
 ): PayMongoChannelInfo[] {
+  const belowMinimumReason =
+    totalCentavos < 100 ? "Minimum order of ₱1.00 required" : undefined;
+
   return [
     {
       id: "card",
@@ -97,9 +100,10 @@ export function getEligiblePayMongoChannels(
       description: "Local & international credit/debit cards (3DS protected)",
       eligible: totalCentavos >= 100 && totalCentavos <= CARD_MAX_CENTAVOS,
       reason:
-        totalCentavos > CARD_MAX_CENTAVOS
+        belowMinimumReason ??
+        (totalCentavos > CARD_MAX_CENTAVOS
           ? "Exceeds single-card limit — contact concierge for bank wire"
-          : undefined,
+          : undefined),
     },
     {
       id: "gcash",
@@ -107,9 +111,10 @@ export function getEligiblePayMongoChannels(
       description: "Instant Philippine e-wallet checkout",
       eligible: totalCentavos >= 100 && totalCentavos <= EWALLET_CAP_CENTAVOS,
       reason:
-        totalCentavos > EWALLET_CAP_CENTAVOS
+        belowMinimumReason ??
+        (totalCentavos > EWALLET_CAP_CENTAVOS
           ? "Available for orders up to ₱100,000.00"
-          : undefined,
+          : undefined),
     },
     {
       id: "paymaya",
@@ -117,9 +122,10 @@ export function getEligiblePayMongoChannels(
       description: "Maya wallet & QR checkout",
       eligible: totalCentavos >= 100 && totalCentavos <= EWALLET_CAP_CENTAVOS,
       reason:
-        totalCentavos > EWALLET_CAP_CENTAVOS
+        belowMinimumReason ??
+        (totalCentavos > EWALLET_CAP_CENTAVOS
           ? "Available for orders up to ₱100,000.00"
-          : undefined,
+          : undefined),
     },
     {
       id: "qrph",
@@ -127,15 +133,21 @@ export function getEligiblePayMongoChannels(
       description: "Scan with BPI, BDO, UnionBank, Metrobank, GoTyme & more",
       eligible: totalCentavos >= 100 && totalCentavos <= EWALLET_CAP_CENTAVOS,
       reason:
-        totalCentavos > EWALLET_CAP_CENTAVOS
+        belowMinimumReason ??
+        (totalCentavos > EWALLET_CAP_CENTAVOS
           ? "Available for orders up to ₱100,000.00"
-          : undefined,
+          : undefined),
     },
     {
       id: "dob",
       label: "Direct Online Banking",
       description: "BPI & UnionBank direct bank debit",
       eligible: totalCentavos >= 100 && totalCentavos <= 50_000_000,
+      reason:
+        belowMinimumReason ??
+        (totalCentavos > 50_000_000
+          ? "Available for orders up to ₱500,000.00"
+          : undefined),
     },
     {
       id: "grab_pay",
@@ -143,9 +155,10 @@ export function getEligiblePayMongoChannels(
       description: "Philippine GrabPay wallet",
       eligible: totalCentavos >= 100 && totalCentavos <= EWALLET_CAP_CENTAVOS,
       reason:
-        totalCentavos > EWALLET_CAP_CENTAVOS
+        belowMinimumReason ??
+        (totalCentavos > EWALLET_CAP_CENTAVOS
           ? "Available for orders up to ₱100,000.00"
-          : undefined,
+          : undefined),
     },
     {
       id: "billease",
@@ -155,9 +168,11 @@ export function getEligiblePayMongoChannels(
         totalCentavos >= BILLEASE_MIN_CENTAVOS &&
         totalCentavos <= BILLEASE_MAX_CENTAVOS,
       reason:
-        totalCentavos > BILLEASE_MAX_CENTAVOS
-          ? "Available for orders up to ₱150,000.00"
-          : undefined,
+        totalCentavos < BILLEASE_MIN_CENTAVOS
+          ? "Minimum order of ₱100.00 required"
+          : totalCentavos > BILLEASE_MAX_CENTAVOS
+            ? "Available for orders up to ₱150,000.00"
+            : undefined,
     },
   ];
 }

@@ -22,6 +22,11 @@ export function OrderTrackForm() {
         email: String(fd.get("email") ?? ""),
       });
       setResult(res);
+    } catch {
+      setResult({
+        found: false,
+        message: "Unable to reach KASÉRA records right now. Please try again.",
+      });
     } finally {
       setLoading(false);
     }
@@ -73,13 +78,13 @@ export function OrderTrackForm() {
                 {result.order.orderNumber}
               </span>
               <span className="rounded-full bg-champagne px-3 py-0.5 text-xs font-medium text-obsidian uppercase">
-                {result.order.status.replace("_", " ")}
+                {result.order.status.replaceAll("_", " ")}
               </span>
             </div>
             <p className="text-xs text-taupe">
               Payment Status:{" "}
               <strong className="text-obsidian uppercase">
-                {result.order.paymentStatus}
+                {result.order.paymentStatus.replaceAll("_", " ")}
               </strong>
             </p>
             <p className="price-php text-sm font-semibold text-obsidian">

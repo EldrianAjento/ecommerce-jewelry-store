@@ -64,11 +64,30 @@ export async function updateSupabaseSession(
     data: { user },
   } = await supabase.auth.getUser();
 
+  const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
+
   if (!user && isProtectedPath(pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
+  }
+
+  // Layer 1 Admin Guard: prevent authenticated non-admin customers from entering `/admin/*`
+  if (user && isAdminPath) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    const role = (profile as { role?: unknown } | null)?.role;
+    if (role !== "admin") {
+      const homeUrl = request.nextUrl.clone();
+      homeUrl.pathname = "/";
+      homeUrl.search = "";
+      return NextResponse.redirect(homeUrl);
+    }
   }
 
   return supabaseResponse;

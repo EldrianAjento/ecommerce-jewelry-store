@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireAuth } from "@/features/auth/guards";
 import { formatPhilippineDateTime } from "@/lib/datetime";
 import { formatPhpFromCentavos } from "@/lib/money";
@@ -7,7 +8,7 @@ export default async function AccountOrdersPage() {
   const profile = await requireAuth("/account/orders");
   const supabase = await createServerSupabaseClient();
 
-  const { data: orders } = await supabase
+  const { data: orders, error } = await supabase
     .from("orders")
     .select(
       "id, order_number, status, payment_status, total_centavos, courier_name, tracking_number, created_at"
@@ -24,17 +25,25 @@ export default async function AccountOrdersPage() {
           Order History
         </h1>
         <p className="mt-1.5 text-sm text-taupe sm:text-base">
-          Verified order history protected by Supabase Row Level Security.
+          Verified order history protected by Supabase Row Level Security. Click
+          any order reference to inspect items or write a verified review.
         </p>
       </div>
 
-      {list.length === 0 ? (
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-md border border-burgundy/40 bg-burgundy/5 p-4 text-sm text-burgundy"
+        >
+          Unable to load your order history right now. Please refresh.
+        </p>
+      ) : list.length === 0 ? (
         <div className="rounded-md border border-sand bg-alabaster p-8 text-center text-sm text-taupe sm:p-12 sm:text-base">
           You have not placed any orders yet.
         </div>
       ) : (
         <div className="overflow-x-auto rounded-md border border-sand bg-alabaster">
-          <table className="w-full min-w-[580px] text-left text-sm sm:text-base">
+          <table className="w-full min-w-[600px] text-left text-sm sm:text-base">
             <thead className="border-b border-sand bg-champagne/60 text-xs tracking-[0.14em] text-obsidian uppercase">
               <tr>
                 <th className="px-4 py-3.5 sm:px-5 sm:py-4">Order</th>
@@ -48,9 +57,12 @@ export default async function AccountOrdersPage() {
               {list.map((order) => (
                 <tr key={String(order.id)}>
                   <td className="px-4 py-3.5 sm:px-5 sm:py-4">
-                    <p className="font-mono text-xs font-semibold text-obsidian sm:text-sm">
+                    <Link
+                      href={`/account/orders/${String(order.id)}`}
+                      className="font-mono text-xs font-semibold text-obsidian underline decoration-gold/60 underline-offset-4 transition-colors hover:text-gold-deep sm:text-sm"
+                    >
                       {String(order.order_number)}
-                    </p>
+                    </Link>
                     {order.created_at ? (
                       <p className="mt-0.5 text-xs text-taupe">
                         {formatPhilippineDateTime(String(order.created_at), {
@@ -60,10 +72,10 @@ export default async function AccountOrdersPage() {
                     ) : null}
                   </td>
                   <td className="px-4 py-3.5 text-xs font-medium text-obsidian uppercase sm:px-5 sm:py-4 sm:text-sm">
-                    {String(order.status).replace("_", " ")}
+                    {String(order.status).replaceAll("_", " ")}
                   </td>
                   <td className="px-4 py-3.5 text-xs text-taupe uppercase sm:px-5 sm:py-4 sm:text-sm">
-                    {String(order.payment_status)}
+                    {String(order.payment_status).replaceAll("_", " ")}
                   </td>
                   <td className="price-php px-4 py-3.5 font-semibold text-obsidian sm:px-5 sm:py-4">
                     {formatPhpFromCentavos(Number(order.total_centavos))}

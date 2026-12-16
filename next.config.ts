@@ -1,25 +1,56 @@
 import type { NextConfig } from "next";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-let supabaseHostname: string | undefined;
-
-if (supabaseUrl) {
+function parseOrigin(raw: string | undefined): URL | null {
+  if (!raw?.trim()) return null;
   try {
-    supabaseHostname = new URL(supabaseUrl).hostname;
+    return new URL(raw.trim());
   } catch {
-    supabaseHostname = undefined;
+    return null;
   }
 }
 
+const supabaseParsed = parseOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL);
+const mediaPipeParsed = parseOrigin(process.env.NEXT_PUBLIC_MEDIAPIPE_WASM_URL);
+const sentryParsed = parseOrigin(process.env.NEXT_PUBLIC_SENTRY_DSN);
+
 const isProduction = process.env.NODE_ENV === "production";
+
+const connectSources = [
+  "'self'",
+  supabaseParsed?.origin,
+  mediaPipeParsed?.origin,
+  sentryParsed?.origin,
+  "https://cdn.jsdelivr.net",
+  "https://storage.googleapis.com",
+]
+  .filter((v, idx, arr): v is string => Boolean(v) && arr.indexOf(v) === idx)
+  .join(" ");
+
+const scriptSources = [
+  "'self'",
+  "'unsafe-inline'",
+  "'wasm-unsafe-eval'",
+  isProduction ? null : "'unsafe-eval'",
+  "https://cdn.jsdelivr.net/npm/@mediapipe/",
+  mediaPipeParsed && mediaPipeParsed.origin !== "https://cdn.jsdelivr.net"
+    ? mediaPipeParsed.origin
+    : null,
+]
+  .filter((v, idx, arr): v is string => Boolean(v) && arr.indexOf(v) === idx)
+  .join(" ");
+
+const imgSources = ["'self'", "blob:", "data:", supabaseParsed?.origin]
+  .filter((v, idx, arr): v is string => Boolean(v) && arr.indexOf(v) === idx)
+  .join(" ");
 
 const cspDirectives = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isProduction ? "" : " 'unsafe-eval'"} https://cdn.jsdelivr.net`,
+  `script-src ${scriptSources}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' blob: data:${supabaseHostname ? ` https://${supabaseHostname}` : ""}`,
+  `img-src ${imgSources}`,
   "font-src 'self' data:",
-  `connect-src 'self'${supabaseHostname ? ` https://${supabaseHostname}` : ""} https://cdn.jsdelivr.net https://storage.googleapis.com`,
+  `connect-src ${connectSources}`,
+  "worker-src 'self' blob:",
   "media-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -50,11 +81,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
     formats: ["image/avif", "image/webp"],
-    remotePatterns: supabaseHostname
+    remotePatterns: supabaseParsed
       ? [
           {
-            protocol: "https",
-            hostname: supabaseHostname,
+            protocol: supabaseParsed.protocol === "http:" ? "http" : "https",
+            hostname: supabaseParsed.hostname,
+            port: supabaseParsed.port,
             pathname: "/storage/v1/object/public/**",
           },
         ]

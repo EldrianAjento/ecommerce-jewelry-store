@@ -10,6 +10,8 @@ import {
   loginAction,
   registerAction,
   requestPasswordResetAction,
+  updatePasswordAction,
+  updateProfileAction,
   type AuthActionResult,
 } from "@/features/auth/actions";
 
@@ -54,7 +56,6 @@ export function LoginForm({ nextPath = "/account" }: { nextPath?: string }) {
           type="password"
           autoComplete="current-password"
           required
-          minLength={10}
           className="border-sand bg-ivory"
         />
       </div>
@@ -212,6 +213,149 @@ export function ForgotPasswordForm() {
         className="h-11 w-full bg-obsidian text-xs font-medium tracking-[0.15em] text-ivory uppercase hover:bg-obsidian/90 sm:h-12 sm:text-sm"
       >
         {pending ? "Sending Reset Link..." : "Send Single-Use Reset Link"}
+      </Button>
+    </form>
+  );
+}
+
+export function ProfileUpdateForm({
+  defaultFullName,
+  defaultPhone,
+}: {
+  defaultFullName: string;
+  defaultPhone: string;
+}) {
+  const [state, action, pending] = useActionState(updateProfileAction, initial);
+
+  return (
+    <form
+      action={action}
+      className="space-y-4 rounded-md border border-sand bg-alabaster p-5 sm:p-7"
+    >
+      <div>
+        <h2 className="font-serif text-xl font-medium text-obsidian">
+          Personal Details
+        </h2>
+        <p className="mt-1 text-xs text-taupe sm:text-sm">
+          Update your display name and Philippine mobile number.
+        </p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="prof-name">Full Name</Label>
+          <Input
+            id="prof-name"
+            name="fullName"
+            required
+            defaultValue={defaultFullName}
+            disabled={pending}
+            className="border-sand bg-ivory"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="prof-phone">Mobile Number (Optional)</Label>
+          <Input
+            id="prof-phone"
+            name="phone"
+            type="tel"
+            defaultValue={defaultPhone}
+            disabled={pending}
+            placeholder="+63 917 123 4567"
+            className="border-sand bg-ivory"
+          />
+        </div>
+      </div>
+
+      {state.status === "error" ? (
+        <p role="alert" className="text-xs font-medium text-burgundy">
+          {state.message}
+        </p>
+      ) : null}
+
+      {state.status === "success" ? (
+        <p role="status" className="text-xs font-medium text-emerald">
+          {state.message}
+        </p>
+      ) : null}
+
+      <Button
+        type="submit"
+        disabled={pending}
+        className="h-11 bg-obsidian px-6 text-xs font-medium tracking-[0.15em] text-ivory uppercase hover:bg-obsidian/90"
+      >
+        {pending ? "Saving Changes..." : "Save Profile"}
+      </Button>
+    </form>
+  );
+}
+
+export function UpdatePasswordForm() {
+  const [state, action, pending] = useActionState(updatePasswordAction, initial);
+
+  return (
+    <form
+      action={action}
+      className="space-y-4 rounded-md border border-sand bg-alabaster p-5 sm:p-7"
+    >
+      <div>
+        <h2 className="font-serif text-xl font-medium text-obsidian">
+          Update Password
+        </h2>
+        <p className="mt-1 text-xs text-taupe sm:text-sm">
+          Choose a strong password of at least 10 characters. If you arrived via
+          a password reset email, set your new password here.
+        </p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="new-password">New Password</Label>
+          <Input
+            id="new-password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={10}
+            disabled={pending}
+            className="border-sand bg-ivory"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="confirm-password">Confirm New Password</Label>
+          <Input
+            id="confirm-password"
+            name="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={10}
+            disabled={pending}
+            className="border-sand bg-ivory"
+          />
+        </div>
+      </div>
+
+      {state.status === "error" ? (
+        <p role="alert" className="text-xs font-medium text-burgundy">
+          {state.message}
+        </p>
+      ) : null}
+
+      {state.status === "success" ? (
+        <p role="status" className="text-xs font-medium text-emerald">
+          {state.message}
+        </p>
+      ) : null}
+
+      <Button
+        type="submit"
+        disabled={pending}
+        className="h-11 bg-obsidian px-6 text-xs font-medium tracking-[0.15em] text-ivory uppercase hover:bg-obsidian/90"
+      >
+        <Lock className="mr-2 size-4" aria-hidden="true" />
+        {pending ? "Updating Password..." : "Update Password"}
       </Button>
     </form>
   );

@@ -24,7 +24,10 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
     "/images/prod-ring-solitaire.jpg";
 
   const defaultVariant =
-    product.variants.find((v) => v.isDefault) ?? product.variants[0];
+    product.variants.find((v) => v.isDefault && getAvailableStock(v) > 0) ??
+    product.variants.find((v) => getAvailableStock(v) > 0) ??
+    product.variants.find((v) => v.isDefault) ??
+    product.variants[0];
   const availableStock = defaultVariant ? getAvailableStock(defaultVariant) : 0;
   const uniqueColors = Array.from(
     new Set(product.variants.map((v) => v.color).filter(Boolean))
@@ -49,12 +52,12 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
         {/* Top-left refined status labels */}
         <div className="pointer-events-none absolute top-2 left-2 flex flex-wrap gap-1 sm:top-3 sm:left-3 sm:gap-1.5">
           {product.isBestseller ? (
-            <Badge className="border-0 bg-obsidian/90 px-1.5 py-0.5 text-[10px] font-medium tracking-[0.1em] text-ivory uppercase sm:px-2.5 sm:text-xs sm:tracking-[0.14em]">
+            <Badge className="border-0 bg-obsidian/90 px-1.5 py-0.5 text-[10px] font-medium tracking-[0.1em] text-ivory uppercase sm:px-2 sm:text-[11px] sm:tracking-[0.12em]">
               Best Seller
             </Badge>
           ) : null}
           {product.isNewArrival ? (
-            <Badge className="border border-gold/50 bg-ivory/95 px-1.5 py-0.5 text-[10px] font-medium tracking-[0.1em] text-obsidian uppercase sm:px-2.5 sm:text-xs sm:tracking-[0.14em]">
+            <Badge className="border border-gold/50 bg-ivory/95 px-1.5 py-0.5 text-[10px] font-medium tracking-[0.1em] text-obsidian uppercase sm:px-2 sm:text-[11px] sm:tracking-[0.12em]">
               New
             </Badge>
           ) : null}
@@ -84,6 +87,7 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
         {product.isVtoEnabled ? (
           <Link
             href={`/try-on?product=${encodeURIComponent(product.slug)}`}
+            aria-label={`Try on ${product.name} virtually`}
             className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full border border-gold/50 bg-ivory/94 px-2 py-0.5 text-[10px] font-medium tracking-[0.1em] text-obsidian uppercase backdrop-blur-sm transition-colors hover:bg-champagne sm:bottom-3 sm:left-3 sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-xs"
           >
             <Sparkles className="size-3 text-gold-deep sm:size-3.5" aria-hidden="true" />
@@ -102,7 +106,10 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
         <div className="flex items-center justify-between gap-1.5 text-[10.5px] tracking-[0.12em] text-taupe uppercase sm:text-xs">
           <span className="truncate">{product.categoryName}</span>
           {product.reviewCount > 0 ? (
-            <span className="inline-flex shrink-0 items-center gap-0.5 tracking-normal text-obsidian sm:gap-1">
+            <span
+              className="inline-flex shrink-0 items-center gap-0.5 tracking-normal text-obsidian sm:gap-1"
+              aria-label={`Rated ${product.ratingAvg.toFixed(1)} out of 5 based on ${product.reviewCount} reviews`}
+            >
               <Star className="size-3 fill-gold text-gold sm:size-3.5" aria-hidden="true" />
               <span className="font-medium">{product.ratingAvg.toFixed(1)}</span>
               <span className="hidden text-taupe sm:inline">({product.reviewCount})</span>
@@ -155,6 +162,11 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
             type="button"
             size="sm"
             disabled={!defaultVariant || availableStock <= 0}
+            aria-label={
+              availableStock > 0
+                ? `Quick add ${product.name} to bag`
+                : `${product.name} is sold out`
+            }
             onClick={() => {
               if (defaultVariant) {
                 addToCart(product, defaultVariant, 1);

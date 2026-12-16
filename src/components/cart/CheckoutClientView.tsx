@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -38,6 +38,12 @@ const FIELD_LABEL_CLASS =
 const FIELD_INPUT_CLASS =
   "h-11 w-full min-w-0 rounded-md border-sand bg-ivory px-3.5 text-sm text-obsidian placeholder:text-taupe/75 sm:h-12 sm:px-4 sm:text-base focus-visible:border-gold focus-visible:ring-gold/40";
 
+function createCheckoutIdempotencyKey(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? `chk_${crypto.randomUUID()}`
+    : `chk_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+}
+
 export function CheckoutClientView({
   shippingZones,
   defaultEmail = "",
@@ -51,11 +57,27 @@ export function CheckoutClientView({
   );
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [idempotencyKey] = useState(() =>
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? `chk_${crypto.randomUUID()}`
-      : `chk_${Date.now()}_${Math.random().toString(36).slice(2)}`
+  const idempotencyKeyRef = useRef<string>(createCheckoutIdempotencyKey());
+
+  // Rotate idempotency key whenever the cart, shipping zone, or coupon changes
+  // so an updated order payload can never collide with a previous checkout attempt.
+  const payloadFingerprint = useMemo(
+    () =>
+      JSON.stringify({
+        items: items.map((i) => [i.variantId, i.quantity, i.unitPriceCentavos]),
+        zoneCode,
+        appliedCouponCode,
+      }),
+    [items, zoneCode, appliedCouponCode]
   );
+
+  const prevFingerprintRef = useRef(payloadFingerprint);
+  useEffect(() => {
+    if (prevFingerprintRef.current !== payloadFingerprint) {
+      prevFingerprintRef.current = payloadFingerprint;
+      idempotencyKeyRef.current = createCheckoutIdempotencyKey();
+    }
+  }, [payloadFingerprint]);
 
   const selectedZone =
     shippingZones.find((z) => z.code === zoneCode) ?? shippingZones[0];
@@ -86,6 +108,13 @@ export function CheckoutClientView({
 
     if (items.length === 0) {
       setErrorMessage("Your shopping bag is empty.");
+      return;
+    }
+
+    if (!selectedZone) {
+      setErrorMessage(
+        "Shipping zones are currently unavailable. Please refresh or contact KASÉRA concierge."
+      );
       return;
     }
 
@@ -127,16 +156,21 @@ export function CheckoutClientView({
           shippingMethod: selectedZone?.name ?? "Insured Standard Courier",
           address: validatedAddress.data,
           couponCode: appliedCouponCode,
-          idempotencyKey,
+          idempotencyKey: idempotencyKeyRef.current,
         }),
       });
 
       const data = (await response.json()) as {
         checkoutUrl?: string;
         error?: string;
+        code?: string;
       };
 
       if (!response.ok || !data.checkoutUrl) {
+        if (response.status >= 400) {
+          // Rotate key after a rejected or rolled-back attempt so retries start clean
+          idempotencyKeyRef.current = createCheckoutIdempotencyKey();
+        }
         setErrorMessage(
           data.error ?? "Unable to initiate PayMongo Checkout Session."
         );

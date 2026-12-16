@@ -1,16 +1,20 @@
 import { z } from "zod";
 
-const clientEnvSchema = z.object({
-  NEXT_PUBLIC_APP_URL: z
-    .string()
-    .url("NEXT_PUBLIC_APP_URL must be a valid URL")
-    .default("http://localhost:3000"),
+const supabaseClientEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z
     .string()
     .url("NEXT_PUBLIC_SUPABASE_URL must be a valid Supabase project URL"),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z
     .string()
     .min(20, "NEXT_PUBLIC_SUPABASE_ANON_KEY is required"),
+});
+
+const clientEnvSchema = supabaseClientEnvSchema.extend({
+  NEXT_PUBLIC_APP_URL: z
+    .string()
+    .url("NEXT_PUBLIC_APP_URL must be a valid URL")
+    .default("http://localhost:3000")
+    .transform((url) => url.replace(/\/+$/, "")),
   NEXT_PUBLIC_MEDIAPIPE_WASM_URL: z
     .string()
     .url("NEXT_PUBLIC_MEDIAPIPE_WASM_URL must be a valid URL")
@@ -65,9 +69,13 @@ export function getClientEnv(): ClientEnv {
 }
 
 /**
- * Non-throwing check used only to surface clear setup diagnostics on non-protected
- * Phase 1 surfaces before `.env.local` is populated.
+ * Non-throwing check scoped strictly to Supabase URL + Anon Key so optional
+ * telemetry or CDN vars never misreport Supabase as unconfigured.
  */
 export function isSupabaseClientEnvConfigured(): boolean {
-  return clientEnvSchema.safeParse(readRawClientEnv()).success;
+  const raw = readRawClientEnv();
+  return supabaseClientEnvSchema.safeParse({
+    NEXT_PUBLIC_SUPABASE_URL: raw.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: raw.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  }).success;
 }

@@ -10,21 +10,15 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { validateCouponAction } from "@/features/checkout/coupon-action";
+import {
+  MAX_CART_ITEM_QUANTITY,
+  sanitizeStoredCart,
+  type CartItemEntry,
+} from "@/lib/cart-storage";
 import type { CatalogProduct, CatalogVariant } from "@/types/catalog";
 
-export interface CartItemEntry {
-  productId: string;
-  productSlug: string;
-  productName: string;
-  imageUrl: string;
-  variantId: string;
-  variantTitle: string;
-  metalSummary: string;
-  sizeLabel: string;
-  unitPriceCentavos: number;
-  maxStock: number;
-  quantity: number;
-}
+export type { CartItemEntry } from "@/lib/cart-storage";
 
 interface StoreContextValue {
   items: CartItemEntry[];
@@ -53,7 +47,9 @@ interface StoreContextValue {
 
 const CART_STORAGE_KEY = "aurelia_cart_v1";
 const WISHLIST_STORAGE_KEY = "aurelia_wishlist_v1";
+const COUPON_STORAGE_KEY = "kasera_coupon_v1";
 const EMPTY_JSON = "[]";
+const MAX_ITEM_QUANTITY = MAX_CART_ITEM_QUANTITY;
 
 const listeners = new Set<() => void>();
 
@@ -69,6 +65,7 @@ function subscribeStorage(listener: () => void) {
     if (
       event.key === CART_STORAGE_KEY ||
       event.key === WISHLIST_STORAGE_KEY ||
+      event.key === COUPON_STORAGE_KEY ||
       event.key === null
     ) {
       listener();
@@ -102,7 +99,13 @@ function writeRawKey(key: string, value: unknown): void {
 
 const StoreContext = createContext<StoreContextValue | null>(null);
 
-export function StoreProvider({ children }: { children: ReactNode }) {
+export function StoreProvider({
+  children,
+  catalogProducts = [],
+}: {
+  children: ReactNode;
+  catalogProducts?: CatalogProduct[];
+}) {
   const rawCart = useSyncExternalStore(
     subscribeStorage,
     () => readRawKey(CART_STORAGE_KEY),
@@ -113,44 +116,163 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => readRawKey(WISHLIST_STORAGE_KEY),
     () => EMPTY_JSON
   );
+  const rawCoupon = useSyncExternalStore(
+    subscribeStorage,
+    () => readRawKey(COUPON_STORAGE_KEY),
+    () => "null"
+  );
+
+  const catalogByProductId = useMemo(
+    () => new Map(catalogProducts.map((p) => [p.id, p])),
+    [catalogProducts]
+  );
+
+  const catalogByVariantId = useMemo(() => {
+    const map = new Map<
+      string,
+      { product: CatalogProduct; variant: CatalogVariant }
+    >();
+    for (const product of catalogProducts) {
+      for (const variant of product.variants) {
+        map.set(variant.id, { product, variant });
+      }
+    }
+    return map;
+  }, [catalogProducts]);
 
   const items = useMemo<CartItemEntry[]>(() => {
-    try {
-      const parsed = JSON.parse(rawCart) as unknown;
-      return Array.isArray(parsed) ? (parsed as CartItemEntry[]) : [];
-    } catch {
-      return [];
+    const parsed = sanitizeStoredCart(rawCart);
+    if (catalogByVariantId.size === 0) {
+      return parsed;
     }
-  }, [rawCart]);
+
+    // Reconcile stored entries with live catalog pricing, slugs, images, and stock
+    const reconciled: CartItemEntry[] = [];
+    for (const entry of parsed) {
+      const live = catalogByVariantId.get(entry.variantId);
+      if (!live) continue;
+      const available = Math.max(
+        0,
+        live.variant.stockQuantity - live.variant.reservedQuantity
+      );
+      if (available <= 0) continue;
+
+      const primaryImage =
+        live.product.images.find((img) => img.isPrimary)?.url ??
+        live.product.images[0]?.url ??
+        entry.imageUrl;
+
+      reconciled.push({
+        ...entry,
+        productId: live.product.id,
+        productSlug: live.product.slug,
+        productName: live.product.name,
+        imageUrl: primaryImage,
+        variantTitle: live.variant.title,
+        unitPriceCentavos: live.variant.priceCentavos,
+        maxStock: available,
+        quantity: Math.min(available, MAX_ITEM_QUANTITY, entry.quantity),
+      });
+    }
+    return reconciled;
+  }, [rawCart, catalogByVariantId]);
 
   const wishlistIds = useMemo<string[]>(() => {
     try {
       const parsed = JSON.parse(rawWishlist) as unknown;
-      return Array.isArray(parsed)
-        ? parsed.filter((id): id is string => typeof id === "string")
-        : [];
+      if (!Array.isArray(parsed)) return [];
+      const unique = Array.from(
+        new Set(parsed.filter((id): id is string => typeof id === "string"))
+      );
+      if (catalogByProductId.size === 0) return unique;
+      return unique.filter((id) => catalogByProductId.has(id));
     } catch {
       return [];
     }
-  }, [rawWishlist]);
+  }, [rawWishlist, catalogByProductId]);
 
-  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(
-    null
-  );
+  const persistedCouponCode = useMemo<string | null>(() => {
+    try {
+      const parsed = JSON.parse(rawCoupon) as unknown;
+      return typeof parsed === "string" && parsed.trim().length >= 3
+        ? parsed.trim().toUpperCase()
+        : null;
+    } catch {
+      return null;
+    }
+  }, [rawCoupon]);
+
+  const [cartDrawerOpen, setCartDrawerOpenRaw] = useState(false);
+  const [searchOpen, setSearchOpenRaw] = useState(false);
   const [discountCentavos, setDiscountCentavos] = useState(0);
+
+  const setCartDrawerOpen = useCallback((open: boolean) => {
+    setCartDrawerOpenRaw(open);
+    if (open) setSearchOpenRaw(false);
+  }, []);
+
+  const setSearchOpen = useCallback((open: boolean) => {
+    setSearchOpenRaw(open);
+    if (open) setCartDrawerOpenRaw(false);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setSearchOpen((prev) => !prev);
+        setCartDrawerOpenRaw(false);
+        setSearchOpenRaw((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  const totalItems = useMemo(
+    () => items.reduce((sum, item) => sum + item.quantity, 0),
+    [items]
+  );
+
+  const subtotalCentavos = useMemo(
+    () =>
+      items.reduce(
+        (sum, item) => sum + item.unitPriceCentavos * item.quantity,
+        0
+      ),
+    [items]
+  );
+
+  // Automatically re-validate or clear persisted coupon whenever cart subtotal changes
+  useEffect(() => {
+    if (!persistedCouponCode || subtotalCentavos <= 0) {
+      if (persistedCouponCode && subtotalCentavos <= 0) {
+        writeRawKey(COUPON_STORAGE_KEY, null);
+      }
+      return;
+    }
+
+    let cancelled = false;
+    void validateCouponAction({
+      code: persistedCouponCode,
+      subtotalCentavos,
+    })
+      .then((res) => {
+        if (cancelled) return;
+        if (res.valid) {
+          setDiscountCentavos(Math.max(0, res.discountCentavos));
+        } else {
+          setDiscountCentavos(0);
+          writeRawKey(COUPON_STORAGE_KEY, null);
+        }
+      })
+      .catch(() => {
+        // Keep current discount temporarily if offline; server enforces authoritatively at checkout
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [persistedCouponCode, subtotalCentavos]);
 
   const addToCart = useCallback(
     (
@@ -165,19 +287,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       );
       if (available <= 0) return;
 
+      const safeQty = Math.max(
+        1,
+        Math.floor(Number.isFinite(quantity) ? quantity : 1)
+      );
+
       const primaryImage =
         product.images.find((img) => img.isPrimary)?.url ??
         product.images[0]?.url ??
         "/images/prod-ring-solitaire.jpg";
 
-      let current: CartItemEntry[] = [];
-      try {
-        const parsed = JSON.parse(readRawKey(CART_STORAGE_KEY)) as unknown;
-        if (Array.isArray(parsed)) current = parsed as CartItemEntry[];
-      } catch {
-        current = [];
-      }
-
+      const current = sanitizeStoredCart(readRawKey(CART_STORAGE_KEY));
       const existing = current.find((item) => item.variantId === variant.id);
       const next = existing
         ? current.map((item) =>
@@ -186,7 +306,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                   ...item,
                   quantity: Math.min(
                     available,
-                    Math.min(20, item.quantity + quantity)
+                    MAX_ITEM_QUANTITY,
+                    item.quantity + safeQty
                   ),
                   unitPriceCentavos: variant.priceCentavos,
                   maxStock: available,
@@ -208,35 +329,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               sizeLabel: variant.sizeLabel,
               unitPriceCentavos: variant.priceCentavos,
               maxStock: available,
-              quantity: Math.min(available, Math.max(1, quantity)),
+              quantity: Math.min(available, MAX_ITEM_QUANTITY, safeQty),
             },
           ];
 
       writeRawKey(CART_STORAGE_KEY, next);
       if (options?.openDrawer !== false) {
-        setCartDrawerOpen(true);
+        setSearchOpenRaw(false);
+        setCartDrawerOpenRaw(true);
       }
     },
     []
   );
 
   const updateQuantity = useCallback((variantId: string, quantity: number) => {
-    let current: CartItemEntry[] = [];
-    try {
-      const parsed = JSON.parse(readRawKey(CART_STORAGE_KEY)) as unknown;
-      if (Array.isArray(parsed)) current = parsed as CartItemEntry[];
-    } catch {
-      current = [];
-    }
+    const current = sanitizeStoredCart(readRawKey(CART_STORAGE_KEY));
+    const safeQty = Math.floor(Number.isFinite(quantity) ? quantity : 0);
 
     const next =
-      quantity <= 0
+      safeQty <= 0
         ? current.filter((item) => item.variantId !== variantId)
         : current.map((item) =>
             item.variantId === variantId
               ? {
                   ...item,
-                  quantity: Math.min(item.maxStock, Math.min(20, quantity)),
+                  quantity: Math.min(item.maxStock, MAX_ITEM_QUANTITY, safeQty),
                 }
               : item
           );
@@ -245,22 +362,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const removeFromCart = useCallback((variantId: string) => {
-    let current: CartItemEntry[] = [];
-    try {
-      const parsed = JSON.parse(readRawKey(CART_STORAGE_KEY)) as unknown;
-      if (Array.isArray(parsed)) current = parsed as CartItemEntry[];
-    } catch {
-      current = [];
+    const current = sanitizeStoredCart(readRawKey(CART_STORAGE_KEY));
+    const next = current.filter((item) => item.variantId !== variantId);
+    writeRawKey(CART_STORAGE_KEY, next);
+    if (next.length === 0) {
+      writeRawKey(COUPON_STORAGE_KEY, null);
+      setDiscountCentavos(0);
     }
-    writeRawKey(
-      CART_STORAGE_KEY,
-      current.filter((item) => item.variantId !== variantId)
-    );
   }, []);
 
   const clearCart = useCallback(() => {
     writeRawKey(CART_STORAGE_KEY, []);
-    setAppliedCouponCode(null);
+    writeRawKey(COUPON_STORAGE_KEY, null);
     setDiscountCentavos(0);
   }, []);
 
@@ -288,25 +401,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const setAppliedCoupon = useCallback(
     (code: string | null, discount: number) => {
-      setAppliedCouponCode(code);
-      setDiscountCentavos(Math.max(0, discount));
+      writeRawKey(COUPON_STORAGE_KEY, code ? code.trim().toUpperCase() : null);
+      setDiscountCentavos(code ? Math.max(0, Math.round(discount)) : 0);
     },
     []
   );
 
-  const totalItems = useMemo(
-    () => items.reduce((sum, item) => sum + item.quantity, 0),
-    [items]
-  );
-
-  const subtotalCentavos = useMemo(
-    () =>
-      items.reduce(
-        (sum, item) => sum + item.unitPriceCentavos * item.quantity,
-        0
-      ),
-    [items]
-  );
+  const appliedCouponCode = subtotalCentavos > 0 ? persistedCouponCode : null;
+  const effectiveDiscountCentavos =
+    appliedCouponCode && subtotalCentavos > 0
+      ? Math.min(subtotalCentavos, discountCentavos)
+      : 0;
 
   const value = useMemo<StoreContextValue>(
     () => ({
@@ -317,7 +422,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       cartDrawerOpen,
       searchOpen,
       appliedCouponCode,
-      discountCentavos,
+      discountCentavos: effectiveDiscountCentavos,
       setCartDrawerOpen,
       setSearchOpen,
       addToCart,
@@ -336,7 +441,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       cartDrawerOpen,
       searchOpen,
       appliedCouponCode,
-      discountCentavos,
+      effectiveDiscountCentavos,
+      setCartDrawerOpen,
+      setSearchOpen,
       addToCart,
       updateQuantity,
       removeFromCart,

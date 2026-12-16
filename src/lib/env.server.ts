@@ -45,6 +45,31 @@ const serverEnvSchema = z.object({
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.string().min(32).optional()
   ),
+}).superRefine((data, ctx) => {
+  if (data.PAYMONGO_SECRET_KEY) {
+    if (
+      data.PAYMONGO_MODE === "live" &&
+      data.PAYMONGO_SECRET_KEY.startsWith("sk_test_")
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["PAYMONGO_MODE"],
+        message:
+          "PAYMONGO_MODE is 'live' but PAYMONGO_SECRET_KEY is a test-mode key (sk_test_).",
+      });
+    }
+    if (
+      data.PAYMONGO_MODE === "test" &&
+      data.PAYMONGO_SECRET_KEY.startsWith("sk_live_")
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["PAYMONGO_MODE"],
+        message:
+          "PAYMONGO_MODE is 'test' but PAYMONGO_SECRET_KEY is a live-mode key (sk_live_).",
+      });
+    }
+  }
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

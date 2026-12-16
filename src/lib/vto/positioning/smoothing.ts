@@ -1,16 +1,22 @@
 /**
  * One Euro Filter implementation for smooth, low-latency temporal stabilization
- * of real-time MediaPipe landmark transforms.
+ * of real-time MediaPipe landmark transforms. Guarded against NaN/Infinity inputs.
  */
 class LowPassFilter {
   private prev: number | null = null;
 
   filter(value: number, alpha: number): number {
+    if (!Number.isFinite(value)) {
+      return this.prev ?? 0;
+    }
+    const safeAlpha = Number.isFinite(alpha)
+      ? Math.min(1, Math.max(0, alpha))
+      : 1;
     if (this.prev === null) {
       this.prev = value;
       return value;
     }
-    const next = alpha * value + (1 - alpha) * this.prev;
+    const next = safeAlpha * value + (1 - safeAlpha) * this.prev;
     this.prev = next;
     return next;
   }
@@ -30,17 +36,23 @@ export class OneEuroFilter {
   private lastRawValue: number | null = null;
 
   constructor(options?: { minCutoff?: number; beta?: number; dCutoff?: number }) {
-    this.minCutoff = options?.minCutoff ?? 1.4;
-    this.beta = options?.beta ?? 0.08;
-    this.dCutoff = options?.dCutoff ?? 1.0;
+    this.minCutoff = Math.max(1e-4, options?.minCutoff ?? 1.4);
+    this.beta = Math.max(0, options?.beta ?? 0.08);
+    this.dCutoff = Math.max(1e-4, options?.dCutoff ?? 1.0);
   }
 
   private alpha(cutoff: number, dtSec: number): number {
-    const tau = 1.0 / (2 * Math.PI * cutoff);
-    return 1.0 / (1.0 + tau / dtSec);
+    const safeCutoff = Math.max(1e-4, Number.isFinite(cutoff) ? cutoff : this.minCutoff);
+    const safeDt = Math.max(1 / 240, Number.isFinite(dtSec) ? dtSec : 1 / 60);
+    const tau = 1.0 / (2 * Math.PI * safeCutoff);
+    return 1.0 / (1.0 + tau / safeDt);
   }
 
   filter(value: number, timestampMs: number): number {
+    if (!Number.isFinite(value) || !Number.isFinite(timestampMs)) {
+      return this.lastRawValue ?? 0;
+    }
+
     if (this.lastTimeMs === null || this.lastRawValue === null) {
       this.lastTimeMs = timestampMs;
       this.lastRawValue = value;

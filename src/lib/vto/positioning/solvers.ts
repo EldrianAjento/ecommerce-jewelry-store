@@ -44,7 +44,14 @@ function degToRad(deg: number): number {
 }
 
 function clamp(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
   return Math.min(max, Math.max(min, value));
+}
+
+function safeFrameAspect(frameAspect: number): number {
+  return Number.isFinite(frameAspect) && frameAspect > 0
+    ? Math.max(0.25, frameAspect)
+    : 1;
 }
 
 function applyManualAdjustment(
@@ -95,7 +102,7 @@ export function solveEarringPlacements(
   manual: VtoManualAdjustment,
   frameAspect = 1
 ): VtoPlacementTransform[] {
-  const safeAspect = Math.max(0.25, frameAspect);
+  const safeAspect = safeFrameAspect(frameAspect);
   const leftTragion = faceLandmarks[234];
   const rightTragion = faceLandmarks[454];
   const leftMidEar = faceLandmarks[93] ?? leftTragion;
@@ -295,7 +302,7 @@ export function solveNecklacePlacement(
   manual: VtoManualAdjustment,
   frameAspect = 1
 ): VtoPlacementTransform[] {
-  const safeAspect = Math.max(0.25, frameAspect);
+  const safeAspect = safeFrameAspect(frameAspect);
   const { poseLandmarks, faceLandmarks } = params;
 
   const leftShoulder = poseLandmarks?.[11];
@@ -475,7 +482,7 @@ export function solveRingPlacement(
   manual: VtoManualAdjustment,
   frameAspect = 1
 ): VtoPlacementTransform[] {
-  const safeAspect = Math.max(0.25, frameAspect);
+  const safeAspect = safeFrameAspect(frameAspect);
   const finger = manual.selectedFinger ?? config.defaultFinger ?? "ring";
   const spec = FINGER_SPECS[finger];
   const mcp = handLandmarks[spec.mcp];
@@ -559,7 +566,7 @@ export function solveBraceletPlacement(
   frameAspect = 1,
   poseLandmarks?: readonly NormalizedLandmark[]
 ): VtoPlacementTransform[] {
-  const safeAspect = Math.max(0.25, frameAspect);
+  const safeAspect = safeFrameAspect(frameAspect);
   const wrist = handLandmarks[0];
   const indexMcp = handLandmarks[5];
   const middleMcp = handLandmarks[9];
@@ -599,12 +606,16 @@ export function solveBraceletPlacement(
     if (
       leftDist < rightDist &&
       leftDist < 0.14 &&
+      leftPoseWrist &&
+      (leftPoseWrist.visibility ?? 1) > 0.35 &&
       leftElbow &&
       (leftElbow.visibility ?? 0) > 0.4
     ) {
       axisAngle = angleIso(leftElbow, wrist, safeAspect);
     } else if (
       rightDist < 0.14 &&
+      rightPoseWrist &&
+      (rightPoseWrist.visibility ?? 1) > 0.35 &&
       rightElbow &&
       (rightElbow.visibility ?? 0) > 0.4
     ) {

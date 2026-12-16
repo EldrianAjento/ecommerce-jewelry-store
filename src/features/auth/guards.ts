@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { isSupabaseClientEnvConfigured } from "@/lib/env";
+import { sanitizeRedirectPath } from "@/lib/security/redirect";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export interface AuthenticatedProfile {
@@ -59,7 +60,8 @@ export async function getCurrentProfile(): Promise<AuthenticatedProfile | null> 
 export async function requireAuth(nextPath = "/account"): Promise<AuthenticatedProfile> {
   const profile = await getCurrentProfile();
   if (!profile) {
-    redirect(`/login?next=${encodeURIComponent(nextPath)}`);
+    const safeNext = sanitizeRedirectPath(nextPath, "/account");
+    redirect(`/login?next=${encodeURIComponent(safeNext)}`);
   }
   return profile;
 }
